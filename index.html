@@ -1,0 +1,2577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Battle Brackets</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script> 
+<style>
+ :root {
+            /* 🎨 THEME COLORS: Red, White, Dark Black */
+            --header-height: 56px;
+            --nav-height: 50px; 
+        
+            --color-primary: #ff0000; /* Electric Red */
+            --color-accent: #ffd700;  /* Gold/Yellow for coins/highlights */
+            --color-bg-dark: #000000; /* Very Dark Black */
+            --color-card-dark: #0a0a0a; /* Slightly lighter card background for fixed bars */
+            --color-success: #34d399; /* Green for winnings */
+            --color-warning: #facc15; /* Warning Yellow */
+            --color-danger: #ef4444; 
+            --border-radius-base: 8px; /* Standard radius */
+        }
+        
+        /* 1. Base Styles and Full Height Container */
+        html, body {
+            height: 100%; 
+            margin: 0;
+            padding: 0;
+            overflow: hidden; 
+        }
+
+        body {
+            background-color: var(--color-bg-dark);
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            margin: 0 auto; 
+            max-width: 600px; 
+            display: flex;
+            flex-direction: column;
+            min-height: 100%;
+            position: relative; 
+        }
+/*
+New Custom Color Utility Classes to support JS/HTML generation logic
+(These use your defined CSS variables like --color-primary)
+*/
+.text-primary-red { color: var(--color-primary); }
+.bg-primary-red { background-color: var(--color-primary); }
+.border-primary-red { border-color: var(--color-primary); }
+/* Custom class for Tailwind opacity variant used in leaderboards */
+.bg-primary-red\/20 { background-color: rgba(255, 0, 0, 0.2); }
+
+.text-accent-yellow { color: var(--color-accent); }
+.bg-accent-yellow { background-color: var(--color-accent); }
+.border-accent-yellow { border-color: var(--color-accent); }
+
+.text-success-green { color: var(--color-success); }
+.bg-success-green { background-color: var(--color-success); }
+.border-success-green { border-color: var(--color-success); }
+
+/*
+New Component Styles
+*/
+
+/* Auth Screens (Login/Signup/Forgot) - Used on new 'auth-card' elements */
+.auth-card {
+    background-color: var(--color-card-dark);
+    padding: 24px;
+    border-radius: var(--border-radius-base);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+.login-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px; /* Space between label and input */
+}
+
+/* Leaderboard - Highlight for the current user (if they are in the top 3 podium) */
+.podium-box .is-current-user .username {
+    color: var(--color-primary); 
+}
+
+        
+        /* 2. Scrolling Fix: Main Content Area */
+        .app-screen {
+            position: absolute; 
+            top: var(--header-height); 
+            bottom: var(--nav-height); 
+            left: 0;
+            right: 0;
+            
+            max-width: inherit;
+            margin: 0 auto;
+
+            overflow-y: auto; 
+            -webkit-overflow-scrolling: touch; 
+            
+            padding-top: 10px; 
+            padding-bottom: 10px; 
+            
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            
+            min-height: auto; 
+            box-sizing: border-box; 
+        }
+
+        .app-screen.active {
+            display: block;
+            opacity: 1; 
+        }
+
+        .bg-card-dark {
+            background-color: var(--color-card-dark);
+        }
+
+        .text-primary { color: var(--color-primary); }
+        .bg-primary { background-color: var(--color-primary); }
+        .border-primary { border-color: var(--color-primary); }
+        .text-accent { color: var(--color-accent); }
+        .bg-accent { background-color: var(--color-accent); }
+        .text-success { color: var(--color-success); }
+        .text-warning { color: var(--color-warning); }
+
+        /* Custom Styles for Components */
+        .input-field {
+            background-color: #2d2d2d;
+            border: 1px solid #4a4a4a;
+            color: #ffffff;
+            padding: 10px;
+            border-radius: 6px;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus {
+            border-color: var(--color-primary);
+            outline: none;
+        }
+        .action-button {
+            background-color: var(--color-primary);
+            color: #ffffff;
+            border-radius: 8px;
+            transition: background-color 0.2s, opacity 0.2s;
+        }
+        .action-button:hover:not(:disabled) {
+            background-color: #cc0000; 
+        }
+        .action-button:disabled {
+             cursor: not-allowed;
+             opacity: 0.6;
+        }
+        
+        /* 3. Header aur Bottom Nav ko fixed rakhna */
+        
+        /* Header Styling: Circular Logo Space Add kiya */
+        
+
+     
+        
+        /* Bottom Nav Styling (Simple) */
+        #bottom-nav {
+            height: var(--nav-height); 
+            background-color: var(--color-card-dark);
+            border-top: 1px solid #333333; 
+            box-shadow: none;
+            
+            position: fixed;
+            bottom: 0;
+            left: 50%; 
+            transform: translateX(-50%); 
+            width: 100%;
+            max-width: 600px;
+            z-index: 20;
+            
+            border-top-left-radius: var(--border-radius-base); 
+            border-top-right-radius: var(--border-radius-base);
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+        }
+        .nav-item-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 4px 8px; 
+            color: #7d7d7d; 
+            transition: color 0.2s;
+            text-align: center;
+        }
+        .nav-item-wrapper i {
+            font-size: 1.2rem;
+            margin-bottom: 0px;
+        }
+        .nav-item-wrapper .nav-icon-text {
+            font-size: 0.6rem; 
+            font-weight: 600;
+        }
+        .nav-item-wrapper.active {
+            color: var(--color-primary); 
+        }
+/* Slot Grid Styling */
+        .slot-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            max-height: 250px;
+            overflow-y: auto;
+            margin-top: 10px;
+            padding: 4px;
+        }
+        
+        .slot-item {
+            aspect-ratio: 1;
+            background: #222;
+            border: 1px solid #333;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: 0.2s;
+            position: relative;
+        }
+
+        .slot-item.available { color: var(--color-success); border-color: var(--color-success); background: rgba(52, 211, 153, 0.1); }
+        .slot-item.available:hover { background: rgba(52, 211, 153, 0.2); }
+        .slot-item.selected { background: var(--color-success); color: black; border-color: var(--color-success); }
+        
+        .slot-item.taken { 
+            color: var(--color-danger); 
+            border-color: var(--color-danger); 
+            background: rgba(239, 68, 68, 0.1); 
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* Tooltip for Slot Name */
+        .slot-item.taken:hover::after {
+            content: attr(data-player);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.6rem;
+            white-space: nowrap;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: flex-end; /* Mobile bottom sheet style */
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: #121212;
+            width: 100%;
+            max-width: 500px;
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+            padding: 20px;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        /* Helpers */
+        .hidden { display: none !important; }
+        .text-xs { font-size: 0.75rem; }
+        .badge {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.65rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .badge-solo { background: #3b82f6; color: white; }
+        .badge-duo { background: #8b5cf6; color: white; }
+        .badge-squad { background: #f59e0b; color: black; }
+
+        /* Leaderboard Podium Styling */
+        .podium-section {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 10px;
+            height: 170px; 
+            margin-top: 20px;
+        }
+        .podium-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 30%;
+        }
+        .podium-bar {
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 900;
+            padding-bottom: 5px;
+            border-top-left-radius: var(--border-radius-base);
+            border-top-right-radius: var(--border-radius-base);
+            position: relative;
+            box-shadow: none; 
+        }
+
+        /* Adjusted Bar Heights for Podium */
+        .podium-box:nth-child(1) .podium-bar { height: 80px; background-color: #6a6a6a; } 
+        .podium-box:nth-child(2) .podium-bar { height: 110px; background-color: var(--color-primary); } 
+        .podium-box:nth-child(3) .podium-bar { height: 60px; background-color: #964b00; } 
+        
+        .podium-user-info {
+            text-align: center;
+            margin-bottom: 5px;
+        }
+        .podium-user-info .username {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #ccc;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100%;
+        }
+        .podium-user-info .winnings {
+            font-size: 0.6rem;
+            color: var(--color-success);
+            font-weight: 600;
+        }
+
+        /* Shimmer Effect */
+        .shimmer {
+            background: linear-gradient(to right, #222 8%, #383838 18%, #222 33%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite linear;
+            border-radius: 4px;
+        }
+        @keyframes shimmer {
+            0% { background-position: -200px 0; }
+            100% { background-position: 200px 0; }
+        }
+
+        /* Modals */
+        .modal-backdrop {
+             background-color: rgba(0, 0, 0, 0.7);
+        }
+
+        /* Profile Icon (Refined) */
+        .profile-icon-circle {
+            width: 64px; 
+            height: 64px;
+            border-radius: 50%;
+            background-color: var(--color-primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.8rem; 
+            border: 3px solid var(--color-accent);
+            box-shadow: none; 
+        }
+        
+        /* New Profile List Item Style */
+        .profile-list-item-clean {
+            padding: 10px;
+            border-radius: var(--border-radius-base);
+            background-color: #1a1a1a;
+            border: 1px solid #2d2d2d;
+            transition: background-color 0.2s, border-color 0.2s;
+        }
+        .profile-list-item-clean:hover {
+            background-color: #252525;
+            border-color: var(--color-primary);
+        }
+</style>
+<script>
+ // 🚨 REALTIME FIREBASE CONFIGURATION 🚨
+        const firebaseConfig = {
+            apiKey: "AIzaSyBGjvsRAwmA7uZfaF6eHR8INtTthk-_mhM",
+            authDomain: "tournament-2cb2a.firebaseapp.com",
+            projectId: "tournament-2cb2a",
+            databaseURL: "https://tournament-2cb2a-default-rtdb.firebaseio.com",
+            storageBucket: "tournament-2cb2a.firebasestorage.app",
+            messagingSenderId: "176337785655",
+            appId: "1:176337785655:web:8c57b7f9a1f5f3e4c44919"
+        };
+
+        let app, auth, db;
+        try {
+            // Firebase v8 initialization
+            app = firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            db = firebase.database();
+        } catch (e) {
+            console.error("Firebase SDK failed to load or initialize:", e);
+            document.addEventListener('DOMContentLoaded', () => {
+                const maintenanceMessage = document.getElementById('maintenance-message');
+                if(maintenanceMessage) maintenanceMessage.innerText = "FATAL ERROR: Firebase SDK failed to load.";
+                navigate('maintenance');
+            });
+        }
+
+        // Global state variables
+        let userWalletBalance = 0;
+        let userTotalWinnings = 0;
+        let userTotalDeposits = 0;
+        let currentUserId = null;
+        let currentUserName = null;
+        let joinedMatchesCount = 0; 
+        let matchesWonCount = 0;
+        let leaderboardCache = []; 
+        let unreadAlertsCount = 0;
+        let currentUserRank = 'N/A'; 
+        let isUserBanned = false; 
+
+        // Admin-settable configurations
+        let adminSettings = {
+            adminUpiID: "FAIRBRACKETS@ybl", 
+            qrCodeUrl: "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=FAIRBRACKETS@ybl&pn=Admin&am=50&cu=INR", 
+            minDeposit: 50,
+            minWithdrawal: 100,
+            platformFee: 5,
+            latestAppVersion: 1.1,
+            updateDownloadUrl: "https://example.com/latest-app-download", 
+            appStatus: { online: true, message: 'App is currently running smoothly.', update_required: false },
+            announcement: 'Welcome to Battle Brackets! Check out the upcoming matches now!'
+        };
+
+        // Match data cache
+        let matchDataCache = {
+            allUpcoming: {}, 
+            allOngoing: [],
+            allCompleted: [],
+            sections: [
+                { id: 'paid-scrims', name: "Paid Scrims", icon: "fa-lock", color: "text-red-500", order: 1 },
+                { id: 'mini-brackets', name: "Mini Brackets", icon: "fa-dice", color: "text-warning", order: 2 },
+                { id: 'special-brackets', name: "Special Brackets", icon: "fa-star", color: "text-accent", order: 3 },
+                { id: 'other-brackets', name: "Other Brackets", icon: "fa-th-large", color: "text-success", order: 4 }, 
+            ]
+        };
+        const CURRENT_APP_VERSION = 1.0;
+        
+        // --- SPLASH SCREEN FIX ---
+        let splashTimerFinished = false;
+        let authCheckComplete = false;
+        let targetPageForInit = 'splash';
+        let hasNavigated = false;
+
+        function hideSplashScreen() {
+            if (splashTimerFinished && authCheckComplete && !hasNavigated) {
+                hasNavigated = true;
+                const splashScreen = document.getElementById('splash-screen');
+                if (splashScreen) {
+                    splashScreen.style.opacity = '0';
+                    setTimeout(() => {
+                        splashScreen.classList.add('hidden');
+                        navigate(targetPageForInit);
+                    }, 300);
+                } else {
+                    navigate(targetPageForInit); 
+                }
+            }
+        }
+        
+        function updateAlertsBadge(count) {
+            const badge = document.getElementById('notification-badge');
+            unreadAlertsCount = count; 
+            if (badge) {
+                if (count > 0) {
+                    badge.classList.remove('hidden');
+                    badge.innerText = count > 99 ? '99+' : count;
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+        }
+        
+        // --- Utility function for copying text ---
+        function copyToClipboard(text, message) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            let success = false;
+            try {
+                success = document.execCommand('copy');
+            } catch (err) {
+                console.error('Fallback: Could not copy text: ', err);
+            }
+            
+            document.body.removeChild(textarea);
+
+            const successModal = document.getElementById('successModal');
+            const errorModal = document.getElementById('errorModal');
+
+            if (success) {
+                 const successModalMessage = document.getElementById('successModalMessage');
+                 if(successModalMessage) successModalMessage.innerText = message || 'Copied to clipboard!';
+                 if(successModal) successModal.classList.remove('hidden');
+            } else {
+                 const errorModalMessage = document.getElementById('errorModalMessage');
+                 if(errorModalMessage) errorModalMessage.innerText = 'Failed to copy to clipboard.';
+                 if(errorModal) errorModal.classList.remove('hidden');
+            }
+        }
+
+
+        // --- Navigation and Routing ---
+        function navigate(pageId, optionalData = {}) {
+            if (pageId !== 'splash' && isUserBanned) {
+                pageId = 'banned-screen';
+            }
+            
+            if (!navigator.onLine && pageId !== 'no-internet-screen') {
+                 return navigate('no-internet-screen');
+            }
+
+            const modalJoinMatchId = document.getElementById('modal-join-match-id');
+            if (modalJoinMatchId) {
+                 modalJoinMatchId.value = '';
+            }
+            
+            document.querySelectorAll('.app-screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            const targetScreen = document.getElementById(pageId);
+            if (!targetScreen) {
+                console.error(`Target screen ID '${pageId}' not found.`);
+                return;
+            }
+
+            targetScreen.style.opacity = '0';
+            targetScreen.classList.add('active');
+            setTimeout(() => {
+                targetScreen.style.opacity = '1';
+            }, 10);
+
+            const header = document.getElementById('header-bar');
+            const bottomNav = document.getElementById('bottom-nav');
+            const headerTitle = document.getElementById('header-title');
+            const headerBackButton = document.getElementById('header-back-button');
+            const rightControls = document.getElementById('header-right-controls');
+
+            const subNavScreens = ['policies-screen', 'rules-screen', 'customer-support-screen', 'edit-profile-screen', 'alerts-screen', 'match-details-page', 'manual-deposit-screen', 'section-matches-page', 'wallet', 'ongoing-all', 'completed-all', 'upcoming-joined-all']; 
+            const mainNavScreens = ['upcoming', 'leaderboard', 'profile'];
+            const noNavScreens = ['login', 'signup', 'maintenance', 'splash', 'update-required', 'no-internet-screen', 'banned-screen']; 
+
+            if (noNavScreens.includes(pageId)) {
+                if(header) header.classList.add('hidden');
+                if(bottomNav) bottomNav.classList.add('hidden');
+                document.body.style.paddingTop = '0';
+                document.body.style.paddingBottom = '0';
+            } else {
+                if(header) {
+                    header.classList.remove('hidden');
+                    header.classList.add('bg-card-dark');
+                }
+                if(headerBackButton) headerBackButton.classList.add('hidden');
+                document.body.style.paddingTop = 'var(--header-height)';
+                
+                if (subNavScreens.includes(pageId)) {
+                    if(rightControls) rightControls.classList.add('hidden');
+                    if(bottomNav) bottomNav.classList.add('hidden');
+                    document.body.style.paddingBottom = '0';
+                    if(headerBackButton) headerBackButton.classList.remove('hidden');
+                    
+                    if (pageId === 'match-details-page') {
+                         if(headerBackButton) headerBackButton.onclick = () => navigate(optionalData.fromPage || 'upcoming');
+                         if(headerTitle) headerTitle.innerText = 'Match Details';
+                    } else if (pageId === 'section-matches-page') {
+                         if(headerBackButton) headerBackButton.onclick = () => navigate(optionalData.fromPage || 'upcoming');
+                         if(headerTitle) headerTitle.innerText = optionalData.sectionName || 'Match Category';
+                    } else if (pageId === 'manual-deposit-screen') {
+                         if(headerBackButton) headerBackButton.onclick = () => navigate('wallet');
+                         if(headerTitle) headerTitle.innerText = 'Add Coins (Manual)';
+                    } else if (pageId === 'wallet') {
+                         if(headerBackButton) headerBackButton.onclick = () => navigate('upcoming'); 
+                         if(headerTitle) headerTitle.innerText = 'My Coins';
+                    } else if (pageId === 'ongoing-all') { 
+                         if(headerBackButton) headerBackButton.onclick = () => navigate('upcoming'); 
+                         if(headerTitle) headerTitle.innerText = 'Ongoing Matches';
+                    } else if (pageId === 'completed-all') { 
+                         if(headerBackButton) headerBackButton.onclick = () => navigate('upcoming'); 
+                         if(headerTitle) headerTitle.innerText = 'Match History';
+                    } else if (pageId === 'upcoming-joined-all') { 
+                         if(headerBackButton) headerBackButton.onclick = () => navigate('upcoming'); 
+                         if(headerTitle) headerTitle.innerText = 'My Upcoming Matches';
+                    } else {
+                         if(headerBackButton) headerBackButton.onclick = () => navigate('profile');
+                         if(headerTitle) headerTitle.innerText = optionalData.title || pageId.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+                    }
+
+                } else {
+                    if(rightControls) rightControls.classList.remove('hidden');
+                    if(bottomNav) bottomNav.classList.remove('hidden');
+                    document.body.style.paddingBottom = 'var(--nav-height)';
+                    if(headerTitle) headerTitle.innerText = `Welcome, ${currentUserName || 'Player'}`;
+                }
+            }
+
+            document.querySelectorAll('.nav-item-wrapper').forEach(item => {
+                item.classList.remove('active');
+            });
+
+            const activeNavPage = mainNavScreens.includes(pageId) ? pageId : 
+                                    (pageId === 'ongoing-all' || pageId === 'completed-all' || pageId === 'section-matches-page' || pageId === 'wallet' || pageId === 'upcoming-joined-all' ? 'upcoming' : '');
+            
+            const activeNavItemWrapper = document.querySelector(`.nav-item-wrapper[data-page="${activeNavPage}"]`);
+            if (activeNavItemWrapper) {
+                activeNavItemWrapper.classList.add('active');
+            }
+
+            if (pageId === 'upcoming') { renderUpcomingSections(); renderAnnouncements(); }
+            if (pageId === 'ongoing-all') renderMatchLists('ongoing-all-container', matchDataCache.allOngoing, 'Ongoing');
+            if (pageId === 'completed-all') renderMatchLists('completed-all-container', matchDataCache.allCompleted, 'Completed');
+            if (pageId === 'upcoming-joined-all') renderUpcomingJoinedMatches(); 
+            if (pageId === 'wallet') loadTransactionHistory();
+            if (pageId === 'leaderboard') loadLeaderboard(); 
+            if (pageId === 'profile') loadProfileData();
+            if (pageId === 'edit-profile-screen') loadEditProfileData();
+            if (pageId === 'alerts-screen') renderAlertsScreen();
+            if (pageId === 'match-details-page') renderMatchDetailsPage(optionalData.matchId, optionalData.fromPage);
+            if (pageId === 'manual-deposit-screen') renderManualDepositScreen();
+            if (pageId === 'section-matches-page') renderSectionMatchesPage(optionalData.sectionId, optionalData.sectionName, optionalData.fromPage); 
+        }
+
+        // --- Shimmer HTML Generator ---
+        function generateShimmerHtml(count, compact = false) {
+             let html = '';
+             for(let i = 0; i < count; i++) {
+                 html += `
+                    <div class="match-card-new-design p-4 shadow-lg mb-4 animate-pulse bg-gray-900 rounded-lg">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-10 h-10 shimmer"></div>
+                            <div class="h-4 w-3/4 shimmer"></div>
+                        </div>
+                        <div class="h-10 shimmer mb-2"></div>
+                        <div class="h-10 shimmer"></div>
+                    </div>
+                 `;
+             }
+             return html;
+        }
+
+        // --- Leaderboard Logic ---
+        function renderPodium(top3) {
+            const podiumContainer = document.getElementById('podium-container');
+            if (!podiumContainer) return;
+            
+            if (top3.length === 0) {
+                podiumContainer.innerHTML = '<p class="text-center text-gray-500 mt-4">No top winners yet.</p>';
+                return;
+            }
+
+            const podiumData = [
+                { rank: 2, user: top3[1], height: 'h-20', bg: 'bg-gray-400' },
+                { rank: 1, user: top3[0], height: 'h-28', bg: 'bg-accent' },
+                { rank: 3, user: top3[2], height: 'h-16', bg: 'bg-yellow-800' }
+            ].map(p => ({
+                 ...p,
+                 user: p.user || { username: `${p.rank}${p.rank === 1 ? 'st' : p.rank === 2 ? 'nd' : 'rd'} Place`, winnings: 0, id: null }
+            }));
+            
+            let html = `
+                <div class="podium-section">
+                    ${podiumData.map(item => {
+                        const username = item.user.username ? item.user.username.substring(0, 10) : '';
+                        const isCurrentUser = item.user.id === currentUserId;
+                        const barHeight = item.rank === 1 ? 'h-[110px]' : item.rank === 2 ? 'h-[80px]' : 'h-[60px]';
+                        const bgColor = item.user.id ? (item.rank === 1 ? 'bg-accent-yellow' : item.rank === 2 ? 'bg-gray-400' : 'bg-yellow-800') : 'bg-gray-700'; 
+                        const textColor = item.rank === 1 ? 'text-white' : 'text-gray-900';
+
+                        return `
+                            <div class="podium-box">
+                                <div class="podium-user-info ${isCurrentUser ? 'is-current-user' : 'text-gray-300'}">
+                                    <i class="fas ${item.rank === 1 ? 'fa-crown' : 'fa-trophy'} text-base ${item.rank === 1 ? 'text-accent-yellow' : 'text-gray-300'} mb-0.5"></i>
+                                    <p class="username">${username}</p>
+                                    <p class="winnings">₹${(item.user.winnings || 0).toFixed(0)}</p>
+                                </div>
+                                <div class="podium-bar ${barHeight} ${bgColor} ${textColor}">
+                                    <span>${item.rank}</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            podiumContainer.innerHTML = html;
+        }
+
+        function loadLeaderboard() {
+            const container = document.getElementById('leaderboard-list');
+            const currentUserRankDisplay = document.getElementById('current-user-rank-display-box');
+            if(container) container.innerHTML = generateShimmerHtml(5, true);
+            if(currentUserRankDisplay) currentUserRankDisplay.classList.add('hidden');
+            const podiumContainer = document.getElementById('podium-container');
+            if(podiumContainer) podiumContainer.innerHTML = '<p class="text-center text-gray-500">Loading top players...</p>';
+
+            db.ref('users').orderByChild('total_winnings').once('value')
+                .then(snapshot => {
+                    const users = [];
+                    snapshot.forEach(child => {
+                        const data = child.val();
+                        if (data.total_winnings !== undefined && data.is_banned !== true) { 
+                            users.push({
+                                id: child.key,
+                                username: data.username || 'Player',
+                                winnings: data.total_winnings || 0,
+                                joined: data.joined_matches || 0,
+                                won: data.matches_won || 0
+                            });
+                        }
+                    });
+
+                    users.sort((a, b) => b.winnings - a.winnings); 
+
+                    const currentUserRankIndex = users.findIndex(u => u.id === currentUserId);
+                    const rank = currentUserRankIndex + 1;
+                    currentUserRank = rank > 0 ? rank : 'N/A';
+                    if (currentUserId && !isUserBanned) {
+                         const profileRankEl = document.getElementById('profile-current-rank-display');
+                         if (profileRankEl) profileRankEl.innerText = currentUserRank;
+                         const rankPageRankEl = document.getElementById('rank-page-current-rank-display');
+                         if (rankPageRankEl) rankPageRankEl.innerText = currentUserRank;
+                         const rankPageWinningsEl = document.getElementById('rank-page-total-winnings');
+                         if (rankPageWinningsEl) rankPageWinningsEl.innerText = userTotalWinnings.toFixed(2);
+                         if(currentUserRankDisplay) currentUserRankDisplay.classList.remove('hidden');
+                    }
+
+                    renderPodium(users.slice(0, 3));
+
+                    let html = '';
+                    const top100Users = users.slice(0, 100);
+
+                    if (top100Users.length === 0) {
+                        html = `<p class="text-center text-gray-400 p-4">No data available for Top Players yet.</p>`;
+                    } else {
+                        top100Users.forEach((user, index) => {
+                            const rank = index + 1;
+                            let rankColor = 'text-gray-400';
+
+                            if (rank === 1) { rankColor = 'text-accent-yellow'; }
+                            else if (rank === 2) { rankColor = 'text-gray-300'; }
+                            else if (rank === 3) { rankColor = 'text-warning'; }
+                            
+                            const isCurrentUser = user.id === currentUserId;
+                            const cardClass = isCurrentUser ? 'bg-primary-red/20 border-accent-yellow border-l-4' : 'bg-gray-900 border-gray-700 border-l';
+
+                            html += `
+                                <div class="flex items-center p-3 rounded-lg ${cardClass} transition-all duration-300">
+                                    <div class="w-8 text-center flex-shrink-0">
+                                        <span class="text-lg font-extrabold ${rankColor}">${rank}</span>
+                                    </div>
+                                    <div class="flex-grow ml-3">
+                                        <p class="text-sm font-bold ${isCurrentUser ? 'text-primary-red' : 'text-white'} user-display-name">${user.username}</p>
+                                        <div class="flex space-x-3 text-xs text-gray-500 mt-0.5">
+                                            <span>Played: <span class="text-primary-red">${user.joined}</span></span>
+                                            <span>Won: <span class="text-success-green">${user.won}</span></span>
+                                        </div>
+                                    </div>
+                                    <div class="flex-shrink-0 text-right">
+                                        <p class="text-lg font-extrabold text-accent-yellow">₹${user.winnings.toFixed(2)}</p>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                    }
+                    if(container) container.innerHTML = html;
+                    
+                })
+                .catch(error => {
+                    console.error("Error loading leaderboard:", error);
+                    if(container) container.innerHTML = `<p class="text-center text-red-400 p-4">Failed to load leaderboard data.</p>`;
+                });
+        }
+
+
+        // --- Match Card HTML Generator ---
+        function generateMatchHtml(matches, isUpcomingOrOngoing) {
+            if (!matches || matches.length === 0) return '';
+            let html = '';
+
+            matches.forEach(match => {
+                const date = new Date(parseInt(match.date_time));
+                const statusColor = match.status === 'Ongoing' || match.status === 'Live' ? 'text-warning' :
+                                    match.status === 'Completed' ? 'text-gray-400' : 'text-success-green';
+                const buttonText = match.status === 'Completed' ? 'VIEW RESULT' : 'JOIN NOW';
+                const buttonColorClass = match.status === 'Completed' ? 'bg-gray-600 hover:bg-gray-500' : 'bg-primary-red hover:bg-red-700'; 
+                
+                const participantsCount = match.participants ? Object.keys(match.participants).length : 0;
+                const maxPlayers = match.max_participants || 100;
+                const isFull = participantsCount >= maxPlayers;
+                const percentage = Math.min((participantsCount / maxPlayers) * 100, 100); 
+                const creatorName = match.creator_name || 'Admin';
+                const matchMap = match.map || 'Erangel';
+                const entryFee = match.entry_fee || 0;
+                const platformFee = adminSettings.platformFee;
+                const totalCost = entryFee + platformFee;
+                const isJoined = currentUserId && match.participants && match.participants[currentUserId];
+                const joinButtonText = isJoined ? 'JOINED' : (isFull ? 'FULL' : buttonText);
+                const joinButtonDisabled = isJoined || isFull || match.status !== 'Upcoming';
+
+                const fromPageId = document.querySelector('.app-screen.active')?.id || 'upcoming';
+
+                html += `
+                    <div class="match-card-new-design p-4 shadow-lg mb-4 bg-card-dark rounded-xl border border-gray-800">
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex items-center">
+                                <i class="fas fa-gamepad text-primary-red text-xl mr-3"></i>
+                                <div class="space-y-1">
+                                    <h3 class="text-lg font-bold text-white">${match.name}</h3>
+                                    <p class="text-xs text-gray-400">By: <span class="text-primary-red">${creatorName}</span> | Map: ${matchMap}</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold ${statusColor} p-1.5 border border-gray-700 rounded-md">${match.status.toUpperCase()}</span>
+                        </div>
+                        
+                        <div class="match-card-detail-grid border-y border-gray-800 mb-4 text-center text-xs grid grid-cols-3">
+                            <div class="p-1.5">
+                                <p class="label text-gray-500">PER KILL</p>
+                                <p class="value font-bold text-success-green">₹${match.per_kill || 0}</p>
+                            </div>
+                            <div class="p-1.5">
+                                <p class="label text-gray-500">WINNING PRIZE</p>
+                                <p class="value font-bold text-accent-yellow">₹${match.winning_prize || match.prize_pool || 0}</p>
+                            </div>
+                            <div class="p-1.5">
+                                <p class="label text-gray-500">ENTRY FEE</p>
+                                <p class="value font-bold text-primary-red">₹${entryFee} <span class="text-[10px] text-gray-400">(+₹${platformFee} Fee)</span></p>
+                            </div>
+                            <div class="p-1.5 col-span-3">
+                                <p class="label text-gray-500">TIME</p>
+                                <p class="value text-white font-bold">${date.toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}</p>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="w-full bg-gray-700 rounded-full h-2.5">
+                                <div class="bg-primary-red h-2.5 rounded-full" style="width: ${percentage}%"></div>
+                            </div>
+                            <div class="flex justify-between text-xs text-gray-400 mt-2">
+                                <span>Joined: <span class="font-bold ${isFull ? 'text-red-400' : 'text-primary-red'}">${participantsCount}/${maxPlayers}</span></span>
+                                <span>Progress: ${percentage.toFixed(0)}%</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex space-x-3 justify-end">
+                            <button onclick="navigate('match-details-page', {matchId: '${match.id}', fromPage: '${fromPageId}'})"
+                                    class="action-button p-2 font-semibold text-xs bg-gray-700 hover:bg-gray-600 w-1/2 shadow-none hover:shadow-none">
+                                <i class="fas fa-info-circle mr-1"></i> DETAILS
+                            </button>
+                            <button 
+                                    onclick="${match.status === 'Completed' ? `Maps('match-details-page', {matchId: '${match.id}', fromPage: '${fromPageId}'})` : joinButtonDisabled ? `document.getElementById('alreadyJoinedModal').classList.remove('hidden')` : `showJoinGameIdModal('${match.id}', ${entryFee})`}"
+                                    class="action-button ${buttonColorClass} p-2 font-semibold text-xs w-1/2 ${joinButtonDisabled ? 'opacity-70 cursor-not-allowed shadow-none hover:shadow-none' : ''}"
+                                    ${joinButtonDisabled ? 'disabled' : ''}>
+                                <i class="fas ${match.status === 'Completed' ? 'fa-trophy' : (isJoined ? 'fa-check-circle' : 'fa-sign-in-alt')} mr-1"></i> ${joinButtonText}
+                            </button>
+                            ${match.status === 'Completed' && isJoined ? 
+                                `<span class="text-[10px] text-accent-yellow font-bold bg-accent-yellow/10 p-1 rounded-lg ml-1">PLAYED</span>` : ''
+                            }
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        }
+
+        // --- MATCHES LISTENER ---
+        function loadMatches() {
+             db.ref('matches').on('value', snapshot => {
+                 const allMatches = [];
+                 snapshot.forEach(child => {
+                     allMatches.push({ id: child.key, ...child.val() });
+                 });
+                 
+                 allMatches.sort((a, b) => b.date_time - a.date_time); 
+
+                 const allUpcomingMatchesUnfiltered = allMatches.filter(m => m.status === 'Upcoming');
+                 matchDataCache.allUpcoming = {}; 
+
+                 matchDataCache.sections.forEach(section => {
+                     matchDataCache.allUpcoming[section.id] = allUpcomingMatchesUnfiltered.filter(m => 
+                         (m.sectionId || 'other-brackets') === section.id
+                     );
+                 });
+
+                 matchDataCache.allOngoing = allMatches.filter(m => 
+                     (m.status === 'Ongoing' || m.status === 'Live') &&
+                     currentUserId && m.participants && m.participants[currentUserId]
+                 );
+                 matchDataCache.allCompleted = allMatches.filter(m => 
+                     m.status === 'Completed' &&
+                     currentUserId && m.participants && m.participants[currentUserId]
+                 ).sort((a, b) => b.date_time - a.date_time);
+
+                 if (document.getElementById('upcoming')?.classList.contains('active')) renderUpcomingSections();
+                 if (document.getElementById('ongoing-all')?.classList.contains('active')) renderMatchLists('ongoing-all-container', matchDataCache.allOngoing, 'Ongoing');
+                 if (document.getElementById('completed-all')?.classList.contains('active')) renderMatchLists('completed-all-container', matchDataCache.allCompleted, 'Completed');
+                 if (document.getElementById('upcoming-joined-all')?.classList.contains('active')) renderUpcomingJoinedMatches();
+
+                 const activeSectionId = document.getElementById('section-matches-page')?.getAttribute('data-section-id');
+                 if (activeSectionId && document.getElementById('section-matches-page')?.classList.contains('active')) {
+                     const sectionName = matchDataCache.sections.find(s => s.id === activeSectionId)?.name || 'Section Matches';
+                     renderSectionMatchesPage(activeSectionId, sectionName, 'upcoming');
+                 }
+
+             }, error => {
+                  console.error("Error loading matches:", error);
+             });
+        }
+        
+        // --- Join Match Modal Handler ---
+        function showJoinGameIdModal(matchId, entryFee) {
+             const modal = document.getElementById('joinGameIdModal');
+             const modalJoinMatchId = document.getElementById('modal-join-match-id');
+             const modalJoinEntryFee = document.getElementById('modal-join-entry-fee');
+
+             if(!modal || !modalJoinMatchId || !modalJoinEntryFee) return;
+
+             modalJoinMatchId.value = matchId;
+             modalJoinEntryFee.value = entryFee;
+
+             const totalFee = entryFee + adminSettings.platformFee;
+
+             const joinModalFeeDisplay = document.getElementById('join-modal-fee-display');
+             const joinModalFeeBreakdown = document.getElementById('join-modal-fee-breakdown');
+
+             if(joinModalFeeDisplay) joinModalFeeDisplay.innerText = `₹${totalFee.toFixed(2)}`;
+             if(joinModalFeeBreakdown) joinModalFeeBreakdown.innerText = `(Entry: ₹${entryFee.toFixed(2)} + Fee: ₹${adminSettings.platformFee.toFixed(2)})`;
+             
+             if (userWalletBalance < totalFee) {
+                  modal.classList.add('hidden');
+                  const errorModalMessage = document.getElementById('errorModalMessage');
+                  const errorModal = document.getElementById('errorModal');
+                  if(errorModalMessage) errorModalMessage.innerText = `Insufficient balance. You need ₹${totalFee.toFixed(2)}, but you only have ₹${userWalletBalance.toFixed(2)}.`;
+                  if(errorModal) errorModal.classList.remove('hidden');
+                  return;
+             }
+             
+             const modalGameIdInput = document.getElementById('modal-game-id-input');
+             if(modalGameIdInput) modalGameIdInput.value = '';
+             modal.classList.remove('hidden');
+        }
+
+        function submitGameIdAndJoin(event) {
+             // 🚨 FIX: Safe check for event
+             if(event) event.preventDefault(); 
+             
+             const matchId = document.getElementById('modal-join-match-id')?.value;
+             const entryFee = parseFloat(document.getElementById('modal-join-entry-fee')?.value);
+             const gameId = document.getElementById('modal-game-id-input')?.value.trim();
+             
+             const totalCost = entryFee + adminSettings.platformFee;
+             const joinGameIdModal = document.getElementById('joinGameIdModal');
+             const errorModalMessage = document.getElementById('errorModalMessage');
+             const errorModal = document.getElementById('errorModal');
+             const successModalMessage = document.getElementById('successModalMessage');
+             const successModal = document.getElementById('successModal');
+
+             if (!gameId) {
+                  if(joinGameIdModal) joinGameIdModal.classList.add('hidden');
+                  if(errorModalMessage) errorModalMessage.innerText = 'Please enter your in-game ID/Name.';
+                  if(errorModal) errorModal.classList.remove('hidden');
+                  return false; 
+             }
+             
+             if (userWalletBalance < totalCost) {
+                  if(joinGameIdModal) joinGameIdModal.classList.add('hidden');
+                  if(errorModalMessage) errorModalMessage.innerText = `Insufficient funds.`;
+                  if(errorModal) errorModal.classList.remove('hidden');
+                  return false;
+             }
+
+             const transactionData = {
+                  userId: currentUserId, username: currentUserName, amount: totalCost,
+                  type: 'match_entry', matchId: matchId, gameId: gameId, timestamp: firebase.database.ServerValue.TIMESTAMP,
+                  status: 'success'
+             };
+
+             db.ref(`users/${currentUserId}/wallet_balance`).set(userWalletBalance - totalCost);
+             db.ref(`users/${currentUserId}/transactions`).push(transactionData);
+             db.ref(`users/${currentUserId}/joined_matches`).transaction(current => (current || 0) + 1);
+             db.ref(`matches/${matchId}/participants/${currentUserId}`).set({ gameId: gameId, joinedAt: firebase.database.ServerValue.TIMESTAMP });
+
+             if(joinGameIdModal) joinGameIdModal.classList.add('hidden');
+             if(successModalMessage) successModalMessage.innerText = 'Successfully joined match! Good luck!';
+             if(successModal) successModal.classList.remove('hidden');
+             
+             return false;
+        }
+
+        // --- User Auth & DB Functions ---
+
+         function handleSignup(event) {
+             // 🚨 FIX: Safe check for event. This prevents crash if called from HTML without params
+             if(event) event.preventDefault(); 
+             
+             const username = document.getElementById('signup-username').value.trim();
+             const email = document.getElementById('signup-email').value.trim();
+             const password = document.getElementById('signup-password').value.trim();
+             const phone = document.getElementById('signup-phone').value.trim();
+             const messageEl = document.getElementById('auth-message-signup');
+
+             if(messageEl) {
+                 messageEl.className = 'text-center mb-4 font-medium text-warning text-sm';
+                 messageEl.innerText = 'Signing up...';
+             }
+
+             auth.createUserWithEmailAndPassword(email, password)
+                 .then(userCredential => {
+                     const user = userCredential.user;
+                     return user.updateProfile({ displayName: username }).then(() => user);
+                 })
+                 .then(user => {
+                     const userData = {
+                         username: username,
+                         email: email,
+                         phone_no: phone || '',
+                         upi_id: '',
+                         wallet_balance: 0,
+                         total_winnings: 0,
+                         total_deposits: 0,
+                         joined_matches: 0,
+                         matches_won: 0,
+                         is_banned: false, 
+                         createdAt: firebase.database.ServerValue.TIMESTAMP
+                     };
+                     return db.ref('users/' + user.uid).set(userData).then(() => user); 
+                 })
+                 .then(user => {
+                     if(messageEl) {
+                         messageEl.className = 'text-center mb-4 font-medium text-success-green text-sm';
+                         messageEl.innerText = 'Signup successful! Redirecting...';
+                     }
+                     handleSuccessfulAuth(user);
+                 })
+                 .catch(error => {
+                     if(messageEl) {
+                         messageEl.className = 'text-center mb-4 font-medium text-red-500 text-sm';
+                         messageEl.innerText = error.message;
+                     }
+                 });
+             
+             // 🚨 CRITICAL: Return false stops the form from submitting in the HTML
+             return false;
+        }
+
+         function handleLogin(event) {
+             // 🚨 FIX: Safe check for event
+             if(event) event.preventDefault(); 
+             
+             const email = document.getElementById('login-email').value.trim();
+             const password = document.getElementById('login-password').value.trim();
+             const messageEl = document.getElementById('auth-message-login');
+
+             if(messageEl) {
+                 messageEl.className = 'text-center mb-4 font-medium text-warning text-sm';
+                 messageEl.innerText = 'Logging in...';
+             }
+
+             auth.signInWithEmailAndPassword(email, password)
+                 .then(userCredential => {
+                     if(messageEl) {
+                         messageEl.className = 'text-center mb-4 font-medium text-success-green text-sm';
+                         messageEl.innerText = 'Login successful! Redirecting...';
+                     }
+                     handleSuccessfulAuth(userCredential.user);
+                 })
+                 .catch(error => {
+                     if(messageEl) {
+                         messageEl.className = 'text-center mb-4 font-medium text-red-500 text-sm';
+                         messageEl.innerText = error.message;
+                     }
+                 });
+             
+             // 🚨 CRITICAL: Return false stops the form from submitting in the HTML
+             return false;
+         }
+         
+        // 🚨 NEW FUNCTION: Handles redirection after successful login/signup
+        function handleSuccessfulAuth(user) {
+             currentUserId = user.uid;
+             db.ref(`users/${currentUserId}/is_banned`).once('value').then(bannedSnapshot => {
+                 isUserBanned = bannedSnapshot.val() === true;
+                 if (isUserBanned) {
+                     navigate('banned-screen');
+                 } else {
+                     updateWalletBalanceUI(currentUserId);
+                     loadMatches();
+                     loadLeaderboard(); 
+                     loadProfileData();
+                     setupUserAlertsListener(currentUserId); 
+                     navigate('upcoming'); 
+                 }
+                 const loginMessageEl = document.getElementById('auth-message-login');
+                 if(loginMessageEl) loginMessageEl.innerText = '';
+                 const signupMessageEl = document.getElementById('auth-message-signup');
+                 if(signupMessageEl) signupMessageEl.innerText = '';
+             }).catch(error => {
+                 console.error("Error checking ban status after login:", error);
+                 navigate('login'); 
+             });
+        }
+
+
+        function renderAnnouncements() {
+             const contentEl = document.getElementById('announcement-content');
+             if (contentEl) {
+                  contentEl.innerHTML = `<p>${adminSettings.announcement}</p>`;
+             }
+        }
+        
+        // --- APP STATUS & AUTH CHECK (Simplified) ---
+        db.ref('settings/admin').on('value', snapshot => {
+            const settings = snapshot.val();
+            if (settings) {
+                adminSettings.minWithdrawal = settings.minWithdrawal || adminSettings.minWithdrawal;
+                adminSettings.platformFee = settings.platformFee || adminSettings.platformFee;
+                adminSettings.appStatus = settings.appStatus || adminSettings.appStatus;
+                adminSettings.adminUpiID = settings.adminUpiID || adminSettings.adminUpiID; 
+                adminSettings.minDeposit = settings.minDeposit || adminSettings.minDeposit; 
+                adminSettings.latestAppVersion = settings.latestAppVersion || adminSettings.latestAppVersion; 
+                adminSettings.updateDownloadUrl = settings.updateDownloadUrl || adminSettings.updateDownloadUrl; 
+                adminSettings.qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${adminSettings.adminUpiID}&pn=Admin&am=${adminSettings.minDeposit}&cu=INR`; 
+
+                const announcementText = settings.announcement_content || 'Welcome to Battle Brackets! Check out the upcoming matches now!';
+                adminSettings.announcement = announcementText;
+                
+                const minDepositEl = document.getElementById('wallet-min-deposit-rule');
+                const minWithdrawalEl = document.getElementById('wallet-min-withdrawal-rule');
+                if (minDepositEl) minDepositEl.innerText = `Min Deposit: ₹${adminSettings.minDeposit}`;
+                if (minWithdrawalEl) minWithdrawalEl.innerText = `Min Withdrawal: ₹${adminSettings.minWithdrawal}`;
+
+                if (!authCheckComplete) {
+                     checkAppStatusAndDeterminePage(auth.currentUser);
+                }
+                renderAnnouncements(); 
+            }
+        });
+        
+        // 🚨 NEW FUNCTION: Setup user-specific alert listener
+        function setupUserAlertsListener(userId) {
+            if (!userId) return;
+
+             db.ref(`alerts/users/${userId}`).on('value', snapshot => {
+                const alerts = snapshot.val() || {};
+                const count = Object.keys(alerts).length; 
+                updateAlertsBadge(count);
+
+                 if (document.getElementById('alerts-screen')?.classList.contains('active')) {
+                     renderAlertsScreen(); 
+                 }
+             });
+        }
+        
+        function checkAppStatusAndDeterminePage(user) {
+            const status = adminSettings.appStatus;
+            
+            if (!navigator.onLine) {
+                 targetPageForInit = 'no-internet-screen';
+            } else if (!status.online) {
+                const maintenanceMessage = document.getElementById('maintenance-message');
+                if(maintenanceMessage) maintenanceMessage.innerText = status.message || 'The system is currently undergoing maintenance. Please check back shortly.';
+                targetPageForInit = 'maintenance';
+            } else if (status.update_required && CURRENT_APP_VERSION < adminSettings.latestAppVersion) {
+                const updateCurrentVersion = document.getElementById('update-current-version');
+                const updateRequiredVersion = document.getElementById('update-required-version');
+                const updateDownloadLink = document.getElementById('update-download-link');
+
+                if(updateCurrentVersion) updateCurrentVersion.innerText = `Current Version: v${CURRENT_APP_VERSION}`;
+                if(updateRequiredVersion) updateRequiredVersion.innerText = `Required Version: v${adminSettings.latestAppVersion}`;
+                if(updateDownloadLink) updateDownloadLink.href = adminSettings.updateDownloadUrl || '#'; 
+                targetPageForInit = 'update-required';
+            } else if (user) {
+                currentUserId = user.uid;
+                db.ref(`users/${currentUserId}/is_banned`).once('value').then(bannedSnapshot => {
+                    isUserBanned = bannedSnapshot.val() === true;
+                    if (isUserBanned) {
+                        targetPageForInit = 'banned-screen';
+                    } else {
+                        updateWalletBalanceUI(currentUserId);
+                        loadMatches();
+                        loadLeaderboard(); 
+                        loadProfileData();
+                        setupUserAlertsListener(currentUserId); 
+                        targetPageForInit = 'upcoming';
+                    }
+                    authCheckComplete = true;
+                    hideSplashScreen(); 
+                }).catch(error => {
+                    console.error("Error checking ban status:", error);
+                    targetPageForInit = 'login'; 
+                    authCheckComplete = true;
+                    hideSplashScreen();
+                });
+                return; 
+            } else {
+                currentUserId = null;
+                targetPageForInit = 'login';
+            }
+            
+            authCheckComplete = true;
+            hideSplashScreen(); 
+        }
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+             if (!navigator.onLine) {
+                  targetPageForInit = 'no-internet-screen';
+                  authCheckComplete = true;
+                  hideSplashScreen();
+                  return;
+             }
+             
+             setTimeout(() => {
+                 splashTimerFinished = true;
+                 hideSplashScreen();
+             }, 1500);
+
+             const unsubscribe = auth.onAuthStateChanged(user => {
+                 if (!authCheckComplete) { 
+                    checkAppStatusAndDeterminePage(user);
+                 }
+                 unsubscribe(); 
+             }, error => {
+                 console.error("Auth check failed:", error);
+                 authCheckComplete = true;
+                 targetPageForInit = 'login';
+                 hideSplashScreen();
+                 unsubscribe();
+             });
+
+             window.addEventListener('online', () => {
+                 if (document.getElementById('no-internet-screen')?.classList.contains('active')) {
+                      authCheckComplete = false; 
+                      checkAppStatusAndDeterminePage(auth.currentUser); 
+                 }
+             });
+             window.addEventListener('offline', () => navigate('no-internet-screen'));
+        });
+
+
+        // === REAL-TIME WALLET & PROFILE LISTENER (MODIFIED) ===
+        function updateWalletBalanceUI(userId) {
+            if (!userId) return;
+
+            db.ref('users/' + userId).on('value', snapshot => {
+                const data = snapshot.val() || {};
+                const balance = data.wallet_balance || 0;
+                const winnings = data.total_winnings || 0;
+                const deposits = data.total_deposits || 0;
+                const wasBanned = isUserBanned;
+                isUserBanned = data.is_banned === true; 
+
+                if (isUserBanned && !wasBanned) {
+                     return navigate('banned-screen');
+                } else if (!isUserBanned && wasBanned) {
+                     return navigate('upcoming'); 
+                }
+
+                userWalletBalance = balance;
+                userTotalWinnings = winnings;
+                userTotalDeposits = deposits;
+                currentUserName = data.username || 'Player'; 
+                joinedMatchesCount = data.joined_matches || 0; 
+                matchesWonCount = data.matches_won || 0;
+
+                document.querySelectorAll('.wallet-balance-display').forEach(el => {
+                    el.innerHTML = `₹${balance.toFixed(2)}`;
+                });
+                
+                document.querySelectorAll('.user-display-name').forEach(el => el.innerText = currentUserName);
+                
+                const profileJoinedMatchesCount = document.getElementById('profile-joined-matches-count');
+                if(profileJoinedMatchesCount) profileJoinedMatchesCount.innerText = joinedMatchesCount;
+                const profileMatchesWonCount = document.getElementById('profile-matches-won-count');
+                if(profileMatchesWonCount) profileMatchesWonCount.innerText = matchesWonCount;
+                const walletTotalWinningsDisplay = document.getElementById('wallet-total-winnings-display');
+                if(walletTotalWinningsDisplay) walletTotalWinningsDisplay.innerText = `₹${winnings.toFixed(2)}`;
+                const walletTotalDepositsDisplay = document.getElementById('wallet-total-deposits-display');
+                if(walletTotalDepositsDisplay) walletTotalDepositsDisplay.innerText = `₹${deposits.toFixed(2)}`;
+
+                const profileTotalWinningsCountMetric = document.getElementById('profile-total-winnings-count-metric');
+                if(profileTotalWinningsCountMetric) profileTotalWinningsCountMetric.innerText = `₹${winnings.toFixed(2)}`;
+                
+                const profileCurrentRankDisplay = document.getElementById('profile-current-rank-display');
+                if(profileCurrentRankDisplay) profileCurrentRankDisplay.innerText = currentUserRank;
+
+                const headerTitle = document.getElementById('header-title');
+                if (headerTitle && (document.getElementById('upcoming')?.classList.contains('active') || document.getElementById('leaderboard')?.classList.contains('active') || document.getElementById('profile')?.classList.contains('active'))) {
+                     headerTitle.innerText = `Welcome, ${currentUserName}`;
+                }
+
+                 const profileIcon = document.getElementById('profile-icon-initials');
+                 const initials = (data.username || 'P A').substring(0, 2).toUpperCase();
+                 if (profileIcon) profileIcon.innerText = initials;
+                 
+                 const maxWithdrawalEl = document.getElementById('withdraw-max-available');
+                 if (maxWithdrawalEl) maxWithdrawalEl.innerText = `Max Available: ₹${balance.toFixed(2)}`;
+
+            }, error => {
+                 console.error("Error fetching user data:", error);
+            });
+        }
+        
+        function loadProfileData() {
+             const user = auth.currentUser;
+             if (!user) return;
+             
+             db.ref('users/' + user.uid).once('value').then(snapshot => {
+                 const data = snapshot.val() || {};
+                 
+                 const upiEl = document.getElementById('profile-upi-id-display');
+                 if (upiEl) upiEl.innerText = data.upi_id || 'Not Set';
+
+                 const profileCurrentRankDisplay = document.getElementById('profile-current-rank-display');
+                 if(profileCurrentRankDisplay) profileCurrentRankDisplay.innerText = currentUserRank;
+
+             }).catch(error => console.error("Error fetching profile details:", error));
+        }
+
+        function loadEditProfileData() {
+            const user = auth.currentUser;
+            if (!user) return;
+
+            const editCurrentEmailDisplay = document.getElementById('edit-current-email-display');
+            if(editCurrentEmailDisplay) editCurrentEmailDisplay.innerText = user.email || 'N/A';
+
+            db.ref('users/' + user.uid).once('value').then(snapshot => {
+                const data = snapshot.val() || {};
+                const editUsername = document.getElementById('edit-username');
+                const editUpiId = document.getElementById('edit-upi-id');
+                const editPhoneNo = document.getElementById('edit-phone-no');
+
+                if(editUsername) editUsername.value = data.username || user.displayName || '';
+                if(editUpiId) editUpiId.value = data.upi_id || '';
+                if(editPhoneNo) editPhoneNo.value = data.phone_no || '';
+            }).catch(error => console.error("Error loading edit profile details:", error));
+        }
+
+
+        // FIXED: Stop form reload and update data immediately.
+        async function handleSaveEditProfile(event) {
+            // 🚨 FIX: Safe check for event
+            if(event) event.preventDefault(); 
+            
+            const user = auth.currentUser;
+            if (!user) { navigate('login'); return false; }
+            
+            const username = document.getElementById('edit-username')?.value.trim();
+            const upiId = document.getElementById('edit-upi-id')?.value.trim();
+            const phoneNo = document.getElementById('edit-phone-no')?.value.trim();
+
+            const successModalMessage = document.getElementById('successModalMessage');
+            const successModal = document.getElementById('successModal');
+            const errorModalMessage = document.getElementById('errorModalMessage');
+            const errorModal = document.getElementById('errorModal');
+
+            try {
+                if (user.displayName !== username) {
+                    await user.updateProfile({ displayName: username });
+                }
+
+                const updateData = {
+                    username: username,
+                    upi_id: upiId,
+                    phone_no: phoneNo,
+                };
+                await db.ref('users/' + user.uid).update(updateData);
+                
+                if(successModalMessage) successModalMessage.innerText = 'Profile updated successfully!';
+                if(successModal) successModal.classList.remove('hidden');
+                
+                navigate('profile'); 
+
+            } catch (error) {
+                if(errorModalMessage) errorModalMessage.innerText = `Failed to save profile: ${error.message}`;
+                if(errorModal) errorModal.classList.remove('hidden');
+            }
+
+            return false; 
+        }
+
+        function openDepositPage() { 
+             if (!currentUserId) return navigate('login');
+             navigate('manual-deposit-screen', {title: 'Add Money'});
+        }
+
+         function openWithdrawModal() {
+             const upiEl = document.getElementById('profile-upi-id-display');
+             const upiId = upiEl ? upiEl.innerText : 'Not Set';
+             
+             const errorModalMessage = document.getElementById('errorModalMessage');
+             const errorModal = document.getElementById('errorModal');
+             const withdrawModal = document.getElementById('withdrawModal');
+             const profileUpiIdModal = document.getElementById('profile-upi-id-modal');
+
+             if (upiId === 'Not Set' || upiId === 'N/A' || upiId.length < 5) {
+                 if(errorModalMessage) errorModalMessage.innerText = 'Please set a valid UPI ID in Edit Profile before attempting to withdraw.';
+                 if(errorModal) errorModal.classList.remove('hidden');
+                 return;
+             }
+             
+             if(profileUpiIdModal) profileUpiIdModal.value = upiId;
+             if(withdrawModal) withdrawModal.classList.remove('hidden');
+         }
+         
+         function renderManualDepositScreen() {
+             const upiId = adminSettings.adminUpiID;
+             const minDeposit = adminSettings.minDeposit;
+             
+             const baseUpiData = `upi://pay?pa=${upiId}&pn=FairBracketsAdmin&cu=INR`;
+             const depositPageQrImg = document.getElementById('deposit-page-qr-img');
+             const depositPageUpiId = document.getElementById('deposit-page-upi-id');
+             const depositPageMinAmountText = document.getElementById('deposit-page-min-amount-text');
+             const depositPageIntentLink = document.getElementById('deposit-page-intent-link');
+             const depositPageUtrTimer = document.getElementById('deposit-page-utr-timer');
+             const depositPageAmountPaid = document.getElementById('deposit-page-amount-paid');
+             const depositPageUtr = document.getElementById('deposit-page-utr');
+             const depositPageErrorMessage = document.getElementById('deposit-page-error-message');
+
+
+             if(depositPageQrImg) depositPageQrImg.src = adminSettings.qrCodeUrl;
+             if(depositPageUpiId) depositPageUpiId.innerText = upiId;
+             if(depositPageMinAmountText) depositPageMinAmountText.innerText = `Amount Paid (₹) - Min ₹${minDeposit}`;
+             if(depositPageIntentLink) depositPageIntentLink.href = baseUpiData;
+             if(depositPageUtrTimer) depositPageUtrTimer.innerText = 'Please pay and submit UTR immediately.';
+
+             if(depositPageAmountPaid) depositPageAmountPaid.value = '';
+             if(depositPageUtr) depositPageUtr.value = '';
+             if(depositPageErrorMessage) depositPageErrorMessage.innerText = ''; 
+        }
+
+        function submitManualDepositRequestFromPage(event) {
+            // 🚨 FIX: Safe check for event
+            if(event) event.preventDefault(); 
+            
+            const amountStr = document.getElementById('deposit-page-amount-paid')?.value.trim();
+            const utr = document.getElementById('deposit-page-utr')?.value.trim();
+            const amount = parseFloat(amountStr);
+            const messageEl = document.getElementById('deposit-page-error-message');
+            const minDeposit = adminSettings.minDeposit;
+
+            if(messageEl) {
+                messageEl.className = 'text-center font-medium text-warning mb-4';
+                messageEl.innerText = '';
+            }
+            
+            if (isNaN(amount) || amount < minDeposit) { 
+                if(messageEl) {
+                    messageEl.innerText = `ERROR: Invalid amount (Min: ₹${minDeposit}).`; 
+                    messageEl.classList.add('text-red-500');
+                }
+                return false; 
+            }
+            if (utr.length < 6) { 
+                if(messageEl) {
+                    messageEl.innerText = 'ERROR: Please enter a valid Transaction Reference (UTR/Ref ID).'; 
+                    messageEl.classList.add('text-red-500');
+                }
+                return false; 
+            }
+
+            const submitButton = document.getElementById('deposit-page-submit-btn');
+            if(submitButton) {
+                submitButton.disabled = true;
+                submitButton.innerHTML = `<i class="fas fa-hourglass-half fa-spin mr-2"></i> Submitting Request...`;
+            }
+            
+            const requestData = {
+                userId: currentUserId, username: currentUserName, amount: amount, utr: utr,
+                status: 'Pending', 
+                type: 'deposit_request',
+                requestedAt: firebase.database.ServerValue.TIMESTAMP,
+                adminUpi: adminSettings.adminUpiID 
+            };
+
+             db.ref(`users/${currentUserId}/transactions`).push({ amount: amount, type: 'deposit_request', status: 'pending', utr: utr, timestamp: firebase.database.ServerValue.TIMESTAMP });
+            
+            db.ref('deposit_requests').push(requestData)
+                .then(() => {
+                    if(messageEl) {
+                        messageEl.innerText = 'Deposit request submitted successfully! Funds will be credited after Admin verifies.';
+                        messageEl.className = 'text-center font-medium text-success-green mb-4';
+                    }
+                    setTimeout(() => navigate('wallet'), 2000);
+                })
+                .catch(error => {
+                    if(messageEl) {
+                        messageEl.innerText = `FAILED: Failed to submit deposit request. Error: ${error.message}`;
+                        messageEl.className = 'text-center font-medium text-red-500 mb-4';
+                    }
+                    console.error("Manual Deposit Request Error:", error);
+                })
+                .finally(() => {
+                    if(submitButton) {
+                        submitButton.disabled = false;
+                        submitButton.innerHTML = `<i class="fas fa-upload mr-1"></i> SUBMIT UTR FOR VERIFICATION`;
+                    }
+                });
+            return false;
+        }
+
+         function submitWithdrawalRequest(event) {
+              // 🚨 FIX: Safe check for event
+              if(event) event.preventDefault(); 
+              
+              const amount = parseFloat(document.getElementById('withdraw-amount')?.value);
+              const upiId = document.getElementById('profile-upi-id-modal')?.value;
+              const minWithdrawal = adminSettings.minWithdrawal;
+
+              const withdrawModal = document.getElementById('withdrawModal');
+              const errorModalMessage = document.getElementById('errorModalMessage');
+              const errorModal = document.getElementById('errorModal');
+              const successModalMessage = document.getElementById('successModalMessage');
+              const successModal = document.getElementById('successModal');
+
+              if (isNaN(amount) || amount < minWithdrawal || amount > userWalletBalance) { 
+                 if(withdrawModal) withdrawModal.classList.add('hidden'); 
+                 if(errorModalMessage) errorModalMessage.innerText = `Invalid amount. Min withdrawal is ₹${minWithdrawal}. Max available is ₹${userWalletBalance.toFixed(2)}.`; 
+                 if(errorModal) errorModal.classList.remove('hidden'); 
+                 return false; 
+              }
+
+              const transactionData = {
+                  userId: currentUserId, username: currentUserName, amount: amount, upiId: upiId,
+                  status: 'Pending', 
+                  type: 'withdrawal_request', 
+                  timestamp: firebase.database.ServerValue.TIMESTAMP
+              };
+              
+              const submitButton = document.getElementById('withdraw-submit-btn');
+              if(submitButton) {
+                  submitButton.disabled = true;
+                  submitButton.innerHTML = `<i class="fas fa-hourglass-half fa-spin mr-2"></i> Submitting...`;
+              }
+
+
+              db.ref(`users/${currentUserId}/wallet_balance`).set(userWalletBalance - amount)
+                  .then(() => {
+                      db.ref(`users/${currentUserId}/transactions`).push({ amount: amount, type: 'withdrawal_request', status: 'pending', timestamp: firebase.database.ServerValue.TIMESTAMP });
+                      
+                      return db.ref('withdrawal_requests').push(transactionData);
+                  })
+                  .then(() => {
+                      if(withdrawModal) withdrawModal.classList.add('hidden');
+                      if(successModalMessage) successModalMessage.innerText = 'Withdrawal request submitted! Amount deducted from balance and pending verification.';
+                      if(successModal) successModal.classList.remove('hidden');
+                      const withdrawAmount = document.getElementById('withdraw-amount');
+                      if(withdrawAmount) withdrawAmount.value = '';
+                  })
+                  .catch(error => {
+                       db.ref(`users/${currentUserId}/wallet_balance`).set(userWalletBalance); 
+
+                      if(withdrawModal) withdrawModal.classList.add('hidden');
+                      if(errorModalMessage) errorModalMessage.innerText = `Failed to submit withdrawal. Funds may not have been deducted. Error: ${error.message}`;
+                      if(errorModal) errorModal.classList.remove('hidden');
+                  })
+                   .finally(() => {
+                      if(submitButton) {
+                        submitButton.disabled = false;
+                        submitButton.innerHTML = `SUBMIT REQUEST`;
+                      }
+                  });
+
+             return false;
+         }
+         
+         function renderUpcomingSections() {
+            const container = document.getElementById('upcoming-sections-container');
+            if(!container) return;
+            const sections = matchDataCache.sections;
+
+            let userUpcomingCount = 0;
+            Object.values(matchDataCache.allUpcoming).forEach(sectionMatches => {
+                sectionMatches.forEach(match => {
+                    if (match.participants && match.participants[currentUserId]) {
+                        userUpcomingCount++;
+                    }
+                });
+            });
+
+
+            let html = '';
+            
+            html += `
+                <h2 class="text-xl font-semibold mb-4 text-accent-yellow border-b border-primary-red pb-2 flex items-center"><i class="fas fa-trophy text-accent-yellow mr-3"></i> My Contests</h2>
+                <div class="grid grid-cols-3 gap-3 mb-8">
+                    <a href="#" onclick="navigate('ongoing-all')" class="section-card p-3 flex flex-col items-center justify-center bg-card-dark rounded-lg border border-gray-700 hover:border-warning transition">
+                        <i class="fas fa-sync-alt text-xl text-warning mb-1"></i>
+                        <p class="text-xs font-semibold text-white">Ongoing</p>
+                    </a>
+                    <a href="#" onclick="navigate('upcoming-joined-all')" class="section-card p-3 flex flex-col items-center justify-center bg-card-dark rounded-lg border border-gray-700 hover:border-primary-red transition">
+                        <i class="fas fa-clock text-xl text-primary-red mb-1"></i>
+                        <p class="text-xs font-semibold text-white">Joined <span class="text-accent-yellow">(${userUpcomingCount})</span></p>
+                    </a>
+                    <a href="#" onclick="navigate('completed-all')" class="section-card p-3 flex flex-col items-center justify-center bg-card-dark rounded-lg border border-gray-700 hover:border-gray-400 transition">
+                        <i class="fas fa-list-alt text-xl text-gray-400 mb-1"></i>
+                        <p class="text-xs font-semibold text-white">Completed</p>
+                    </a>
+                </div>
+            `;
+            
+            html += `
+                <h3 class="text-xl font-medium mb-4 text-primary-red border-b border-gray-700 pb-2 flex items-center"><i class="fas fa-th-large text-primary-red mr-3"></i> All Match Categories</h3>
+                <div class="grid grid-cols-2 gap-4 mb-8">
+            `;
+            
+            sections.forEach(section => {
+                 const matchCount = matchDataCache.allUpcoming[section.id] ? matchDataCache.allUpcoming[section.id].length : 0; 
+                 
+                 const sectionKey = section.id;
+                 const icon = section.icon;
+
+                 html += `
+                     <div class="section-card p-4 flex flex-col items-center justify-center bg-card-dark rounded-xl border-b-4 border-l-2 border-gray-800 hover:border-primary-red transition" 
+                          onclick="navigate('section-matches-page', {sectionId: '${sectionKey}', sectionName: '${section.name}', fromPage: 'upcoming'})">
+                          
+                          <div class="section-icon-box mb-2 shadow-md w-10 h-10 bg-gray-900 flex items-center justify-center rounded-full">
+                              <i class="fas ${icon} text-xl text-white"></i>
+                          </div>
+
+                          <p class="text-sm font-semibold text-white text-center">${section.name}</p>
+                          <p class="text-xs text-gray-400 mt-1"><span class="text-primary-red font-bold">${matchCount}</span> Available</p>
+                     </div>
+                 `;
+            });
+
+            html += '</div>';
+            
+            container.innerHTML = html;
+        }
+        
+        function renderUpcomingJoinedMatches() {
+            const container = document.getElementById('upcoming-joined-all-container');
+            if(!container) return;
+
+            const allUpcomingMatches = [];
+
+            Object.values(matchDataCache.allUpcoming).forEach(sectionMatches => {
+                allUpcomingMatches.push(...sectionMatches);
+            });
+            
+            const userJoinedUpcoming = allUpcomingMatches.filter(m => 
+                currentUserId && m.participants && m.participants[currentUserId]
+            );
+
+            container.innerHTML = generateMatchHtml(userJoinedUpcoming, true) || 
+                                  `<p class="text-center text-gray-400 mt-8 p-4 bg-card-dark border border-gray-800 rounded-lg"><i class="fas fa-check-circle mr-2 text-success-green"></i> You have no upcoming matches that you have joined.</p>`;
+        }
+
+
+        function renderSectionMatchesPage(sectionId, sectionName, fromPage) {
+             const container = document.getElementById('section-matches-container');
+             if(!container) return;
+
+             const matches = matchDataCache.allUpcoming[sectionId] || [];
+
+             const headerBackButton = document.getElementById('header-back-button');
+             const headerTitle = document.getElementById('header-title');
+
+             if(headerBackButton) headerBackButton.onclick = () => navigate(fromPage || 'upcoming');
+             if(headerTitle) headerTitle.innerText = sectionName || 'Section Matches';
+             document.getElementById('section-matches-page')?.setAttribute('data-section-id', sectionId);
+
+             container.innerHTML = generateMatchHtml(matches, true) || 
+                                   `<p class="text-center text-gray-400 mt-8 p-4 bg-card-dark border border-gray-800 rounded-lg"><i class="fas fa-search-dollar mr-2 text-primary-red"></i> No upcoming matches found in ${sectionName}.</p>`;
+        }
+
+
+        function renderMatchLists(containerId, matches, status) {
+             const container = document.getElementById(containerId);
+             if(!container) return;
+             
+             const userJoinedMatches = matches; 
+
+             container.innerHTML = generateMatchHtml(userJoinedMatches, status !== 'Completed') || 
+                                   `<p class="text-center text-gray-400 mt-8 p-4 bg-card-dark border border-gray-800 rounded-lg"><i class="fas fa-search-dollar mr-2 text-primary-red"></i> No ${status.toLowerCase()} matches found that you have joined.</p>`;
+        }
+
+        function loadTransactionHistory() {
+             const container = document.getElementById('transaction-history-list');
+             if (!currentUserId || !container) { 
+                 if(container) container.innerHTML = `<p class="text-center text-red-400 mt-4">Please log in to see history.</p>`; 
+                 return; 
+             }
+
+             container.innerHTML = generateShimmerHtml(4);
+
+             db.ref(`users/${currentUserId}/transactions`).on('value', snapshot => {
+                 let html = '';
+                 const transactions = [];
+
+                 snapshot.forEach(child => { transactions.push(child.val()); });
+                 if (transactions.length === 0) { container.innerHTML = `<p class="text-center text-gray-400 mt-4 p-4"><i class="fas fa-money-bill-alt mr-2"></i> No transactions found.</p>`; return; }
+
+                 transactions.sort((a, b) => b.timestamp - a.timestamp);
+
+                 transactions.forEach(txn => {
+                     let icon, color, sign, description, statusBadge = '';
+                     let badgeColorClass = 'text-gray-400 bg-gray-400/10'; 
+                     
+                     if (txn.type === 'deposit_request') { 
+                         icon = 'fa-plus-circle'; sign = '+'; description = 'Deposit Request';
+                         if (txn.status === 'success') { color = 'text-success-green'; badgeColorClass = 'text-success-green bg-success-green/10'; statusBadge = 'SUCCESS'; }
+                         else if (txn.status === 'failed') { color = 'text-red-400'; badgeColorClass = 'text-red-400 bg-red-400/10'; statusBadge = 'FAILED'; }
+                         else { color = 'text-warning'; badgeColorClass = 'text-warning bg-warning/10'; statusBadge = 'PENDING'; }
+                     } else if (txn.type === 'withdrawal_request') { 
+                         icon = 'fa-minus-circle'; sign = '-'; description = 'Withdrawal Request';
+                         if (txn.status === 'success') { color = 'text-success-green'; badgeColorClass = 'text-success-green bg-success-green/10'; statusBadge = 'SUCCESS'; }
+                         else if (txn.status === 'failed') { color = 'text-red-400'; badgeColorClass = 'text-red-400 bg-red-400/10'; statusBadge = 'FAILED'; }
+                         else { color = 'text-warning'; badgeColorClass = 'text-warning bg-warning/10'; statusBadge = 'PENDING'; }
+                     } else if (txn.type === 'deposit' || txn.type === 'admin_credit') {
+                         icon = 'fa-money-check-alt'; color = 'text-success-green'; sign = '+'; description = 'Credit/Deposit';
+                         badgeColorClass = 'text-success-green bg-success-green/10'; statusBadge = 'SUCCESS';
+                     } else if (txn.type === 'win') {
+                         icon = 'fa-trophy'; color = 'text-accent-yellow'; sign = '+'; description = 'Match Winnings';
+                         badgeColorClass = 'text-accent-yellow bg-accent-yellow/10'; statusBadge = 'SUCCESS';
+                     } else { 
+                         icon = 'fa-gamepad'; color = 'text-primary-red'; sign = '-'; description = 'Match Entry/Fee';
+                         badgeColorClass = 'text-primary-red bg-primary-red/10'; statusBadge = 'PAID';
+                     }
+                     
+                     const dateStr = new Date(txn.timestamp).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
+                     const badgeHtml = statusBadge ? `<span class="text-xs ${badgeColorClass} px-2 py-0.5 rounded ml-2">${statusBadge}</span>` : '';
+
+                     html += `
+                        <div class="flex justify-between items-center px-4 py-2 border-b border-gray-800 hover:bg-gray-900 transition-colors">
+                            <div>
+                                <span class="text-sm ${color} font-medium block"><i class="fas ${icon} mr-2"></i> ${description} ${badgeHtml}</span>
+                                <span class="text-xs text-gray-500 mt-0.5">${dateStr} ${txn.utr ? `| UTR: ${txn.utr.substring(0,6)}...` : ''}</span>
+                            </div>
+                            <span class="${color} font-bold text-base">${sign} ₹${(txn.amount || 0).toFixed(2)}</span>
+                        </div>
+                     `;
+                 });
+                 container.innerHTML = html;
+             }).catch(error => {
+                  console.error("Error loading transactions:", error);
+                  if(container) container.innerHTML = `<p class="text-center text-red-400 mt-4 p-4">Failed to load history.</p>`;
+             });
+         }
+         
+         // --- ALERTS LISTENER (MODIFIED TO READ FROM USER-SPECIFIC NODE) ---
+         function loadAlerts() {
+             const container = document.getElementById('alerts-list');
+             if (!currentUserId || !container) { 
+                 if(container) container.innerHTML = `<p class="text-center text-red-400 mt-4">Please log in to see alerts.</p>`; 
+                 return; 
+             }
+
+             container.innerHTML = generateShimmerHtml(3);
+             
+             db.ref(`alerts/users/${currentUserId}`).limitToLast(20).once('value').then(snapshot => {
+                 let html = '';
+                 const alerts = [];
+                 snapshot.forEach(child => { 
+                     alerts.push({ id: child.key, ...child.val() }); 
+                 });
+
+                 if (alerts.length === 0) { 
+                     container.innerHTML = `<p class="text-center text-gray-400 mt-4 p-4"><i class="fas fa-bell mr-2"></i> No new alerts at the moment.</p>`; 
+                     updateAlertsBadge(0); 
+                     return; 
+                 }
+                 
+                 alerts.sort((a, b) => b.timestamp - a.timestamp); 
+
+                 const totalAlertsCount = alerts.length;
+                 
+                 alerts.forEach(alert => {
+                     let color, icon, borderColor;
+                     
+                     if (alert.type === 'win') { icon = 'fa-trophy'; color = 'text-success-green'; borderColor = 'border-success-green'; }
+                     else if (alert.type === 'info') { icon = 'fa-info-circle'; color = 'text-primary-red'; borderColor = 'border-primary-red'; }
+                     else if (alert.type === 'deposit' || alert.type === 'admin_credit') { icon = 'fa-money-check-alt'; color = 'text-warning'; borderColor = 'border-warning'; }
+                     else if (alert.type === 'withdrawal') { icon = 'fa-money-bill-wave'; color = 'text-red-400'; borderColor = 'border-red-400'; }
+                     else { icon = 'fa-bullhorn'; color = 'text-accent-yellow'; borderColor = 'border-accent-yellow'; }
+
+                     const dateStr = new Date(alert.timestamp).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
+                     
+                     const isNew = alerts.indexOf(alert) === 0;
+
+                     html += `
+                         <div class="bg-gray-900 p-3 rounded-lg border-l-4 ${borderColor} shadow-md ${isNew ? 'bg-primary-red/10' : ''}">
+                             <div class="flex items-center mb-1">
+                                 <i class="fas ${icon} ${color} mr-2"></i>
+                                 <h4 class="font-semibold text-white text-sm">${alert.title}</h4>
+                             </div>
+                             <p class="text-xs text-gray-400">${alert.content}</p>
+                             <p class="text-[10px] text-gray-500 mt-1 text-right">${dateStr}</p>
+                         </div>
+                     `;
+                 });
+                 container.innerHTML = html;
+                 updateAlertsBadge(totalAlertsCount); 
+                 
+             }).catch(error => {
+                  console.error("Error loading alerts:", error);
+                  if(container) container.innerHTML = `<p class="text-center text-red-400 mt-4 p-4">Failed to load alerts.</p>`;
+             });
+         }
+
+         function renderAlertsScreen() {
+             loadAlerts(); 
+         }
+
+
+         function renderMatchDetailsPage(matchId, fromPage) {
+             const container = document.getElementById('match-details-page-content');
+             const headerTitle = document.getElementById('header-title');
+             
+             if(headerTitle) headerTitle.innerText = 'Match Details';
+             if(container) container.innerHTML = generateShimmerHtml(2); 
+
+             db.ref(`matches/${matchId}`).once('value').then(snapshot => {
+                 const match = snapshot.val();
+                 if (!match) {
+                     if(container) container.innerHTML = `<p class="text-center text-red-400 mt-6 p-3 bg-card-dark border border-gray-800 rounded-lg">Match details not found.</p>`;
+                     return;
+                 }
+
+                 const isJoined = currentUserId && match.participants && match.participants[currentUserId];
+                 const matchTime = parseInt(match.date_time);
+                 const now = new Date().getTime();
+                 const revealTime = matchTime - (15 * 60 * 1000); 
+                 const isRoomDetailsRevealed = now >= revealTime;
+                 const statusColor = match.status === 'Ongoing' || match.status === 'Live' ? 'text-warning' :
+                                     match.status === 'Completed' ? 'text-gray-400' : 'text-success-green';
+                 
+                 const participants = match.participants ? Object.keys(match.participants).map(key => ({
+                    id: key,
+                    gameId: match.participants[key].gameId || 'N/A'
+                 })) : [];
+                 const participantCount = participants.length;
+                 const maxPlayers = match.max_participants || 100;
+
+                 let roomDetailsHtml = '';
+                 if (isJoined) {
+                     if (isRoomDetailsRevealed) {
+                         const roomID = match.room_id || 'Details not available';
+                         const roomPass = match.room_password || 'Details not available';
+                         
+                         roomDetailsHtml = `
+                             <div class="bg-success-green/10 p-3 rounded-lg border border-success-green text-white">
+                                 <p class="text-lg font-bold text-success-green mb-2">Room Details (Revealed!)</p>
+                                 <div class="grid grid-cols-2 gap-3">
+                                     <div>
+                                         <p class="text-xs text-gray-400">Room ID:</p>
+                                         <div class="flex items-center">
+                                             <span id="room-id-to-copy" class="text-base font-semibold text-white mr-2 break-all">${roomID}</span>
+                                             <button onclick="copyToClipboard(document.getElementById('room-id-to-copy').innerText, 'Room ID copied!')" class="text-primary-red hover:text-accent-yellow text-sm ml-auto p-1 rounded-full bg-success-green/30">
+                                                 <i class="fas fa-copy"></i>
+                                             </button>
+                                         </div>
+                                     </div>
+                                     <div>
+                                         <p class="text-xs text-gray-400">Password:</p>
+                                         <div class="flex items-center">
+                                             <span id="room-pass-to-copy" class="text-base font-semibold text-white mr-2 break-all">${roomPass}</span>
+                                             <button onclick="copyToClipboard(document.getElementById('room-pass-to-copy').innerText, 'Password copied!')" class="text-primary-red hover:text-accent-yellow text-sm ml-auto p-1 rounded-full bg-success-green/30">
+                                                 <i class="fas fa-copy"></i>
+                                             </button>
+                                         </div>
+                                     </div>
+                                 </div>
+                             </div>
+                         `;
+                     } else {
+                          const revealDate = new Date(revealTime).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
+                          roomDetailsHtml = `<div class="bg-warning/10 p-3 rounded-lg border border-warning text-gray-300">
+                                <p class="text-sm font-semibold text-warning mb-1">Room Details Pending</p>
+                                <p class="text-xs">Details will be revealed at ${revealDate} (15 minutes before match start).</p>
+                             </div>`;
+                     }
+                 } else {
+                      roomDetailsHtml = `<div class="bg-primary-red/10 p-3 rounded-lg border border-primary-red text-gray-300">
+                            <p class="text-sm font-semibold text-primary-red mb-1">Join Required</p>
+                            <p class="text-xs">Room details are only visible to confirmed participants.</p>
+                         </div>`;
+                 }
+                 
+                 const detailsHtml = `
+                    <div class="bg-card-dark p-4 rounded-xl border border-primary-red text-sm shadow-xl">
+                        <div class="flex justify-between items-center border-b border-gray-700 pb-3 mb-3">
+                            <h3 class="text-xl font-bold text-white">${match.name}</h3>
+                            <span class="text-xs font-bold ${statusColor} p-1.5 border border-gray-700 rounded-md">${match.status.toUpperCase()}</span>
+                        </div>
+                        
+                        ${roomDetailsHtml}
+
+                        <div class="mt-4 grid grid-cols-2 gap-3 text-xs">
+                            <div class="p-2 bg-gray-900 rounded-lg">
+                                <p class="text-gray-500">Match Time</p>
+                                <p class="font-bold text-white">${new Date(matchTime).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}</p>
+                            </div>
+                            <div class="p-2 bg-gray-900 rounded-lg">
+                                <p class="text-gray-500">Map / Creator</p>
+                                <p class="font-bold text-white">${match.map || 'N/A'} / ${match.creator_name || 'Admin'}</p>
+                            </div>
+                            <div class="p-2 bg-gray-900 rounded-lg">
+                                <p class="text-gray-500">Winning Prize</p>
+                                <p class="font-bold text-accent-yellow">₹${(match.winning_prize || 0).toFixed(2)}</p>
+                            </div>
+                            <div class="p-2 bg-gray-900 rounded-lg">
+                                <p class="text-gray-500">Per Kill</p>
+                                <p class="font-bold text-success-green">₹${(match.per_kill || 0).toFixed(2)}</p>
+                            </div>
+                            <div class="p-2 bg-gray-900 rounded-lg">
+                                <p class="text-gray-500">Entry Fee (Net)</p>
+                                <p class="font-bold text-primary-red">₹${(match.entry_fee || 0).toFixed(2)}</p>
+                            </div>
+                            <div class="p-2 bg-gray-900 rounded-lg">
+                                <p class="text-gray-500">Platform Fee</p>
+                                <p class="font-bold text-warning">₹${adminSettings.platformFee.toFixed(2)}</p>
+                            </div>
+                        </div>
+
+                    </div>
+                    
+                    <div class="bg-card-dark p-4 rounded-xl border border-gray-800 text-sm shadow-xl mt-4">
+                        <h4 class="text-lg font-bold text-white border-b border-gray-700 pb-2 mb-3">Participants (${participantCount}/${maxPlayers})</h4>
+                        <ul class="space-y-2 max-h-60 overflow-y-auto">
+                            ${participants.length > 0 ? participants.map((p, index) => `
+                                <li class="flex justify-between items-center text-gray-300 ${p.id === currentUserId ? 'bg-primary-red/20 border-l-4 border-primary-red p-2 rounded-md -mx-2' : ''}">
+                                    <span class="font-medium flex-grow">${index + 1}. ${p.gameId}</span>
+                                    ${p.id === currentUserId ? '<span class="text-xs text-primary-red font-bold">YOU</span>' : ''}
+                                </li>
+                            `).join('') : '<li class="text-center text-gray-500">No participants yet.</li>'}
+                        </ul>
+                    </div>
+
+                    ${!isJoined && match.status === 'Upcoming' && participantCount < maxPlayers ? 
+                        `<button onclick="showJoinGameIdModal('${matchId}', ${match.entry_fee || 0})" class="action-button bg-success-green hover:bg-green-700 p-3 w-full font-semibold text-sm mt-4">
+                            <i class="fas fa-sign-in-alt mr-1"></i> JOIN NOW
+                        </button>` 
+                        : ''}
+                 `;
+                 if(container) container.innerHTML = detailsHtml;
+
+             }).catch(error => {
+                 console.error("Error fetching match details:", error);
+                 if(container) container.innerHTML = `<p class="text-center text-red-400 mt-6 p-3 bg-card-dark border border-gray-800 rounded-lg">Failed to load match details: ${error.message}</p>`;
+             });
+         }
+
+
+         function renderManualDepositScreen() {
+             const depositPageUpiId = document.getElementById('deposit-page-upi-id');
+             const depositPageQrImg = document.getElementById('deposit-page-qr-img');
+             const depositPageMinAmountText = document.getElementById('deposit-page-min-amount-text');
+             
+             if(depositPageUpiId) depositPageUpiId.innerText = adminSettings.adminUpiID;
+             if(depositPageQrImg) depositPageQrImg.src = adminSettings.qrCodeUrl;
+             if(depositPageMinAmountText) depositPageMinAmountText.innerText = `Amount Paid (₹) - Min ₹${adminSettings.minDeposit}`;
+         }
+
+
+    </script>
+
+</head>
+<body>
+
+            <div id="forgot-password" class="app-screen pt-0 px-0">
+             <div class="flex flex-col items-center justify-center min-h-screen p-6">
+                <div class="flex flex-col items-center mb-4"> 
+                    <div class="w-28 h-28 mb-2 flex items-center justify-center"> 
+                        <img src="icon.png" alt="Battle Brackets Logo" 
+                          class="w-full h-full object-cover rounded-full border-4 border-accent shadow-xl"/>
+                    </div>
+                    <h1 class="text-2xl font-extrabold text-accent border-b-2 border-primary pb-1 mt-0">PASSWORD RECOVERY</h1>
+                </div>
+                <div class="w-full max-w-sm auth-card">
+                    <h2 class="text-xl font-semibold mb-6 text-primary text-center">Reset Password</h2>
+                    <p class="text-sm text-gray-400 text-center mb-4">Enter your registered email to receive a password reset link.</p>
+                    <div id="auth-message-forgot" class="text-center mb-4 font-medium text-sm"></div>
+                    <form onsubmit="return handleForgotPassword();" class="space-y-4">
+                        <div class="login-input-group">
+                            <label for="forgot-email" class="text-xs text-gray-400">Email</label>
+                            <input type="email" id="forgot-email" placeholder="Email Address" class="input-field w-full" required>
+                        </div>
+                        <button type="submit" class="action-button p-3 w-full font-semibold text-base">
+                            <i class="fas fa-paper-plane mr-2"></i> SEND RESET LINK
+                        </button>
+                    </form>
+                    <div class="text-center mt-4">
+                        <a href="#" onclick="navigate('login')" class="text-accent hover:underline text-xs font-medium">Back to Login</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="joinMatchSlotsModal" class="fixed inset-0 modal-overlay hidden flex items-end justify-center p-0 z-50">
+            <div class="modal-content p-4 w-full max-w-sm border-t-4 border-primary bg-card-dark shadow-2xl">
+                <h3 class="text-xl font-semibold mb-3 text-center text-primary"><i class="fas fa-ticket-alt mr-2"></i> Select Slot</h3>
+                <p id="slot-modal-match-details" class="text-center text-gray-300 text-sm mb-1">Fee: <span class="text-success font-semibold">₹0</span> | Mode: SOLO</p>
+                <p class="text-center text-xs text-gray-400 mb-4">Choose a slot to reserve your spot.</p>
+                <input type="hidden" id="slot-modal-match-id">
+                <input type="hidden" id="slot-modal-match-entry">
+                <input type="hidden" id="slot-modal-match-fee">
+                <input type="hidden" id="slot-modal-match-type">
+
+                <div id="slot-grid-container" class="slot-grid mb-4">
+                    <div class="slot-item shimmer">1</div>
+                    <div class="slot-item shimmer">2</div>
+                    <div class="slot-item shimmer">3</div>
+                    <div class="slot-item shimmer">4</div>
+                    <div class="slot-item shimmer">5</div>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-xs font-medium text-gray-300 mb-1">In-Game Name/ID</label>
+                    <input type="text" id="slot-modal-game-id-input" placeholder="e.g. ProGamer#1234" class="input-field w-full p-2 text-sm" required>
+                </div>
+                
+                <button onclick="submitSlotSelectionAndJoin();" id="slot-modal-join-btn" class="action-button bg-primary text-white font-semibold p-3 w-full text-sm disabled:opacity-60" disabled>
+                    <i class="fas fa-lock mr-2"></i> RESERVE SLOT & PAY
+                </button>
+                <button onclick="document.getElementById('joinMatchSlotsModal').classList.remove('active')" class="mt-3 text-gray-400 hover:text-accent block w-full text-center font-medium text-xs">CLOSE</button>
+            </div>
+        </div>
+
+        <div id="matchKeyModal" class="fixed inset-0 modal-overlay hidden flex items-center justify-center p-4 z-50">
+            <div class="modal-content p-4 w-full max-w-sm border-2 border-warning bg-card-dark rounded-xl shadow-2xl">
+                <h3 class="text-xl font-semibold mb-3 text-center text-warning"><i class="fas fa-key mr-2"></i> Match Credentials</h3>
+                <p class="text-sm text-gray-300 text-center mb-4">Room details will be available before the match starts.</p>
+                <div class="bg-gray-900 p-3 rounded-lg border border-primary space-y-2 mb-4">
+                    <div class="flex justify-between items-center border-b border-gray-700 pb-1">
+                        <p class="text-xs text-gray-400">Room ID:</p>
+                        <p id="match-key-modal-id" class="text-lg font-bold text-success">Loading...</p>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <p class="text-xs text-gray-400">Password:</p>
+                        <p id="match-key-modal-password" class="text-lg font-bold text-success">Loading...</p>
+                    </div>
+                </div>
+                <p class="text-xs text-center text-red-500 mb-4">DO NOT share the credentials with anyone.</p>
+                <button onclick="document.getElementById('matchKeyModal').classList.remove('active'); navigate('ongoing-all')" class="action-button bg-primary text-white font-semibold p-3 w-full text-sm">
+                    VIEW ONGOING MATCHES
+                </button>
+            </div>
+        </div>
+
+    </header>
+    <div class="fixed inset-0 overflow-y-auto z-0" style="background-color: var(-color-bg-drk);">
+        <div id="no-internet-screen" class="app-screen pt-0 px-0">
+             <div class="flex flex-col items-center justify-center min-h-screen p-6">
+                <i class="fas fa-wifi text-6xl text-red-500 mb-4"></i>
+                <h2 class="text-3xl font-semibold text-accent mb-4 text-center">No Internet Connection</h2>
+                <p class="text-lg text-gray-400 text-center mb-6">Please check your network and try again.</p>
+                <button onclick="navigate('splash')" class="action-button bg-primary p-3 w-full max-w-xs font-semibold">
+                    <i class="fas fa-redo-alt mr-2"></i> RETRY
+                </button>
+            </div>
+        </div>
+        
+        <div id="banned-screen" class="app-screen pt-0 px-0">
+             <div class="flex flex-col items-center justify-center min-h-screen p-6">
+                <i class="fas fa-ban text-6xl text-red-700 mb-4"></i>
+                <h2 class="text-3xl font-semibold text-red-500 mb-4 text-center">Account Banned</h2>
+                <p class="text-lg text-gray-400 text-center mb-6">Your account has been permanently banned due to violation of Fair Play rules. All winnings are forfeited.</p>
+                <p class="text-sm text-gray-500 text-center">For appeal, please contact support.</p>
+                <button onclick="auth.signOut(); navigate('login')" class="action-button bg-gray-700 p-3 w-full max-w-xs font-semibold mt-6">
+                    <i class="fas fa-sign-out-alt mr-2"></i> LOGOUT
+                </button>
+            </div>
+        </div>
+        
+        <div id="splash-screen" class="fixed inset-0 flex flex-col items-center justify-center min-h-screen bg-bg-dark z-50">
+            <div id="splash-<-container" class="w-40 h-40 mb-5 flex items-center justify-center">
+                 <img src="icon.png" alt="Battle Brackets Logo" 
+                      class="w-full h-full object-cover rounded-full border-4 border-accent shadow-xl"/>
+            </div>
+            <div class="spinner border-t-2 border-primary border-r-2 rounded-full w-8 h-8 animate-spin"></div>
+            <p class="text-sm text-gray-400 mt-4">Battle Brackets - Loading...</p>
+        </div>
+
+       <!-- Login Screen (Logo Replacement) -->
+      <div id="login" class="app-screen pt-0 px-0">
+             <div class="flex flex-col items-center justify-center min-h-screen p-6">
+                <div class="flex flex-col items-center mb-4"> 
+                    <div class="w-28 h-28 mb-2 flex items-center justify-center"> <img src="icon.png" alt="Battle Brackets Logo" 
+                          class="w-full h-full object-cover rounded-full border-4 border-accent shadow-xl"/>
+                    </div>
+                    <h1 class="text-2xl font-extrabold text-accent border-b-2 border-primary pb-1 mt-0">BATTLE BRACKETS</h1>
+                </div>
+                
+
+                <div class="w-full max-w-sm auth-card">
+                    <h2 class="text-xl font-semibold mb-6 text-primary text-center">Sign In</h2>
+                    <div id="auth-message-login" class="text-center mb-4 font-medium text-sm"></div>
+                    <form onsubmit="return handleLogin();" class="space-y-4">
+                        <div class="login-input-group">
+                            <label for="login-email" class="text-xs text-gray-400">Email</label>
+                            <input type="email" id="login-email" placeholder="Email Address" class="input-field w-full" required>
+                        </div>
+                        <div class="login-input-group">
+                            <label for="login-password" class="text-xs text-gray-400">Password</label>
+                            <input type="password" id="login-password" placeholder="••••••••" class="input-field w-full" required>
+                        </div>
+                        <button type="submit" class="action-button p-3 w-full font-semibold text-base">
+                            <i class="fas fa-sign-in-alt mr-2"></i> LOGIN
+                        </button>
+                    </form>
+                    <div class="text-center mt-4">
+                        <a href="#" onclick="navigate('signup')" class="text-accent hover:underline text-xs font-medium">New Player? Create Account</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="signup" class="app-screen pt-0 px-0">
+             <div class="flex flex-col items-center justify-center min-h-screen p-6">
+                <div class="flex flex-col items-center mb-4"> 
+                    <div class="w-28 h-28 mb-2 flex items-center justify-center"> <img src="icon.png" alt="Battle Brackets Logo" 
+                          class="w-full h-full object-cover rounded-full border-4 border-accent shadow-xl"/>
+                    </div>
+                    <h1 class="text-2xl font-extrabold text-accent border-b-2 border-primary pb-1 mt-0">BATTLE BRACKETS</h1>
+                </div>
+
+                <div class="w-full max-w-sm auth-card">
+                    <h2 class="text-xl font-semibold mb-6 text-primary text-center">Create Account</h2>
+                    <div id="auth-message-signup" class="text-center mb-4 font-medium text-sm"></div>
+                    <form onsubmit="return handleSignup();" class="space-y-3">
+                        <input type="text" id="signup-username" placeholder="Username" class="input-field w-full" required>
+                        <input type="email" id="signup-email" placeholder="Email" class="input-field w-full" required>
+                        <input type="password" id="signup-password" placeholder="Password (min 6 chars)" class="input-field w-full" required>
+                        <input type="tel" id="signup-phone" placeholder="Phone No. (Optional)" class="input-field w-full">
+                        <button type="submit" class="action-button p-3 w-full font-semibold text-base">
+                            <i class="fas fa-user-plus mr-2"></i> REGISTER
+                        </button>
+                    </form>
+                    <div class="text-center mt-4">
+                        <a href="#" onclick="navigate('login')" class="text-accent hover:underline text-xs font-medium">Already have an account? Login</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+      
+
+
+        <header id="header-bar" class="fixed top-0 left-0 right-0 h-[var(--header-height)] flex items-center justify-between px-4 z-20 hidden border-b border-gray-800 max-w-600 mx-auto bg-card-dark">
+            <button id="header-back-button" class="text-lg text-primary p-2 hidden" onclick="history.back()">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+            <h1 id="header-title" class="text-lg font-semibold text-white flex-grow text-left pl-2 overflow-hidden whitespace-nowrap text-ellipsis">Welcome Back</h1> 
+            <div id="header-right-controls" class="flex items-center space-x-3">
+                <div onclick="navigate('wallet')" class="flex items-center space-x-1 cursor-pointer bg-gray-900 rounded-full px-2 py-1 border border-accent/50">
+                     <i class="fas fa-wallet text-xs text-accent"></i>
+                     <span class="text-xs font-bold text-white wallet-balance-display">₹0.00</span>
+                </div>
+                <div class="relative cursor-pointer" onclick="navigate('alerts-screen', {title: 'Alerts'})">
+                     <i class="fas fa-bell text-lg text-primary"></i>
+                     <span id="notification-badge" class="absolute top-[-5px] right-[-5px] bg-red-600 text-white text-[10px] rounded-full h-4 w-4 flex items-center justify-center font-bold hidden"></span>
+                </div>
+            </div>
+        </header>
+
+
+        <div id="upcoming" class="app-screen main-nav py-4 px-4">
+            
+            <div id="admin-announcement-section" class="mb-6">
+                <h3 class="text-base font-semibold text-primary border-b border-gray-700 pb-1 mb-2 flex items-center"><i class="fas fa-bullhorn text-warning mr-2"></i> Latest Announcement</h3>
+                <div id="announcement-content" class="bg-card-dark p-3 rounded-lg border border-gray-700 text-gray-300">
+                    <p class="text-xs text-gray-500">Loading announcement...</p>
+                </div>
+            </div>
+
+            <div id="upcoming-sections-container" class="space-y-6">
+                 <p class="text-center text-gray-400">Loading Categories...</p>
+            </div>
+        </div>
+        
+        <div id="section-matches-page" class="app-screen sub-nav py-4 px-4">
+            <div id="section-matches-container" class="space-y-4" data-section-id="">
+                 <p class="text-center text-gray-400">Loading Matches...</p>
+             </div>
+        </div>
+
+        <div id="ongoing-all" class="app-screen sub-nav py-4 px-4">
+            <h2 class="text-xl font-semibold mb-4 text-warning border-b border-warning pb-1 flex items-center"><i class="fas fa-sync-alt text-warning mr-3"></i> My Ongoing Matches</h2>
+            <p class="text-xs text-gray-400 mb-3">Showing matches you have successfully joined.</p>
+            <div id="ongoing-all-container" class="space-y-4">
+                 <p class="text-center text-gray-400 mt-6 p-3 bg-card-dark border border-gray-800 rounded-lg">Loading matches you have joined...</p>
+            </div>
+        </div>
+        
+        <div id="upcoming-joined-all" class="app-screen sub-nav py-4 px-4">
+            <h2 class="text-xl font-semibold mb-4 text-primary border-b border-primary pb-1 flex items-center"><i class="fas fa-clock text-primary mr-3"></i> My Upcoming Matches</h2>
+            <p class="text-xs text-gray-400 mb-3">Showing upcoming matches you have successfully joined.</p>
+            <div id="upcoming-joined-all-container" class="space-y-4">
+                 <p class="text-center text-gray-400 mt-6 p-3 bg-card-dark border border-gray-800 rounded-lg">Loading your joined matches...</p>
+            </div>
+        </div>
+
+        <div id="completed-all" class="app-screen sub-nav py-4 px-4">
+            <h2 class="text-xl font-semibold mb-4 text-gray-400 border-b border-gray-400 pb-1 flex items-center"><i class="fas fa-list-alt text-gray-400 mr-3"></i> Match History</h2>
+            <p class="text-xs text-gray-400 mb-3">Showing matches you have successfully joined.</p>
+            <div id="completed-all-container" class="space-y-4">
+                 <p class="text-center text-gray-400 mt-6 p-3 bg-card-dark border border-gray-800 rounded-lg">Loading completed matches you have joined...</p>
+            </div>
+        </div>
+
+        <div id="match-details-page" class="app-screen sub-nav py-4 px-4">
+            <div id="match-details-page-content" class="space-y-4">
+                 <p class="text-center text-gray-400">Loading Match Details...</p>
+                 </div>
+        </div>
+
+        <div id="leaderboard" class="app-screen main-nav py-4 px-4">
+            <h2 class="text-xl font-semibold mb-4 text-accent text-center flex items-center justify-center"><i class="fas fa-crown text-accent mr-3"></i> Global Ranks</h2>
+            <p class="text-xs text-center text-gray-400 mb-4">Ranks based on Total Winnings.</p>
+            
+            <div id="podium-container" class="mb-6">
+                <p class="text-center text-gray-500">Loading top players...</p>
+            </div>
+            
+            <div id="current-user-rank-display-box" class="bg-primary/20 p-3 rounded-xl mb-4 border-2 border-primary shadow-inner hidden">
+                 <div class="flex justify-between items-center">
+                    <div>
+                         <p class="text-gray-400 font-medium text-sm">Your Global Rank:</p>
+                         <p id="rank-page-current-rank-display" class="text-2xl font-extrabold text-primary">N/A</p>
+                    </div>
+                    <div class="text-right">
+                         <p class="text-xs text-gray-400">Total Winnings:</p>
+                         <p class="text-lg font-bold text-accent">₹<span id="rank-page-total-winnings">0.00</span></p>
+                    </div>
+                 </div>
+             </div>
+
+            <div class="bg-card-dark p-3 rounded-xl border border-gray-800">
+                <h3 class="text-lg font-semibold mb-3 text-white border-b border-gray-700 pb-1">Top 100 Players</h3>
+                <div id="leaderboard-list" class="space-y-3">
+                     <p class="text-center text-gray-400">Loading Leaderboard...</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="wallet" class="app-screen sub-nav py-4 px-4">
+            <div class="wallet-card p-4 mb-5 bg-card-dark rounded-xl text-center border border-accent/50">
+                <p class="text-sm uppercase tracking-wider text-gray-400 font-medium mb-2">MY COINS BALANCE</p>
+                <div class="text-5xl font-extrabold text-accent mb-4 wallet-balance-display">₹0.00</div>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                     <button onclick="openDepositPage()" class="action-button bg-success hover:bg-green-700 font-semibold py-3 text-sm rounded-lg w-full">
+                        <i class="fas fa-plus mr-1"></i> ADD FUNDS
+                    </button>
+                    <button onclick="openWithdrawModal()" class="action-button bg-red-700 hover:bg-red-600 font-semibold py-3 text-sm rounded-lg w-full">
+                        <i class="fas fa-money-bill-wave mr-1"></i> WITHDRAW
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 border-t border-gray-700 pt-4 text-left">
+                     <div class="flex flex-col">
+                        <p class="text-xs font-medium text-gray-400">Total Winnings</p>
+                        <p id="wallet-total-winnings-display" class="text-base font-extrabold text-success">₹0.00</p>
+                     </div>
+                     <div class="flex flex-col">
+                        <p class="text-xs font-medium text-gray-400">Total Deposits</p>
+                        <p id="wallet-total-deposits-display" class="text-base font-extrabold text-primary">₹0.00</p>
+                     </div>
+                </div>
+            </div>
+            
+            <div class="bg-gray-900 p-3 rounded-lg border border-warning/50 text-xs text-gray-400 mb-4">
+                <p class="font-bold text-warning mb-1"><i class="fas fa-gavel mr-1"></i> Wallet Rules</p>
+                <p id="wallet-min-deposit-rule">Min Deposit: ₹50</p>
+                <p id="wallet-min-withdrawal-rule">Min Withdrawal: ₹100</p>
+            </div>
+            
+            <h3 class="text-lg font-semibold mb-3 border-b border-primary pb-1 text-primary flex items-center"><i class="fas fa-history mr-2"></i> Transactions</h3>
+            <div id="transaction-history-list" class="bg-card-dark p-0 border border-gray-800 rounded-xl">
+                 <p class="text-center text-gray-400 p-4">Loading Transactions...</p>
+                 </div>
+        </div>
+
+        <div id="manual-deposit-screen" class="app-screen sub-nav py-4 px-4">
+            <h2 class="text-xl font-semibold mb-4 text-success text-center"><i class="fas fa-hand-holding-usd mr-2 text-success"></i> Add Coins</h2>
+
+            <div class="bg-card-dark p-3 space-y-3 rounded-lg border border-gray-700">
+                
+                <p class="text-base font-bold text-white text-center border-b border-gray-700 pb-2">STEP 1: Pay via UPI/QR</p>
+
+                <div class="flex flex-col items-center space-y-3 bg-gray-900 p-3 border border-accent rounded-md">
+                    <img id="deposit-page-qr-img" src="https://via.placeholder.com/150/dc2626/ffffff?text=Admin+QR" alt="Admin UPI QR Code" class="w-28 h-28 border-2 border-primary p-1 rounded-md">
+                    <p class="text-gray-300 text-xs">Admin UPI ID:</p>
+                    <p class="text-success font-extrabold text-base break-all" id="deposit-page-upi-id">Loading...</p>
+                    <a id="deposit-page-intent-link" href="#" target="_blank" class="action-button bg-primary hover:bg-orange-700 p-2 w-full font-semibold text-xs">
+                        <i class="fas fa-external-link-alt mr-1"></i> PAY NOW
+                    </a>
+                </div>
+
+                <p class="text-base font-bold text-white text-center border-b border-gray-700 pt-3 pb-2">STEP 2: Submit UTR</p>
+                <p id="deposit-page-utr-timer" class="text-xs text-center text-warning mb-3">Please pay and submit UTR immediately.</p>
+                
+                <form onsubmit="return submitManualDepositRequestFromPage(event);" class="space-y-3">
+                    <div id="deposit-page-error-message" class="text-center font-medium text-warning text-sm"></div> 
+                    <div>
+                        <label id="deposit-page-min-amount-text" class="block text-xs font-medium mb-1 text-gray-300">Amount Paid (₹) - Min ₹50</label>
+                        <input type="number" step="1" id="deposit-page-amount-paid" class="input-field w-full p-2 text-sm" placeholder="Enter amount paid" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium mb-1 text-gray-300">Transaction Ref (UTR)</label>
+                        <input type="text" id="deposit-page-utr" class="input-field w-full p-2 text-sm" placeholder="e.g. 518429381023 (12 digits)" required>
+                    </div>
+
+                    <button type="submit" id="deposit-page-submit-btn" class="action-button bg-primary text-white font-semibold p-3 w-full text-sm">
+                        <i class="fas fa-upload mr-1"></i> SUBMIT UTR FOR VERIFICATION
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div id="profile" class="app-screen main-nav py-4 px-4">
+            
+            <div class="bg-card-dark p-4 shadow-xl space-y-4 rounded-xl border border-gray-800">
+                
+                 <div class="flex flex-col items-center pb-3 border-b border-gray-700">
+                    <div class="profile-icon-circle" id="profile-icon-initials">N/A</div>
+                    <div class="text-3xl font-extrabold text-accent user-display-name mt-2">Loading...</div>
+                    <p class="text-xs text-gray-500 font-medium mt-1">Global Rank: <span class="text-primary font-bold" id="profile-current-rank-display">N/A</span></p>
+                 </div>
+                 
+                 <div class="grid grid-cols-3 gap-2 border-b border-gray-800 pb-3">
+                     <div class="flex flex-col items-center p-1.5 bg-gray-900 rounded-lg">
+                        <p class="profile-metric-value text-primary text-xl font-bold" id="profile-joined-matches-count">0</p>
+                        <p class="profile-metric-label text-[10px] text-gray-400">Matches Played</p>
+                     </div>
+                     <div class="flex flex-col items-center p-1.5 bg-gray-900 rounded-lg">
+                        <p class="profile-metric-value text-success text-xl font-bold" id="profile-matches-won-count">0</p>
+                        <p class="profile-metric-label text-[10px] text-gray-400">Matches Won</p>
+                     </div>
+                     <div class="flex flex-col items-center p-1.5 bg-gray-900 rounded-lg">
+                        <p class="profile-metric-value text-accent text-xl font-bold" id="profile-total-winnings-count-metric">₹0</p>
+                        <p class="profile-metric-label text-[10px] text-gray-400">Total Winnings</p>
+                     </div>
+                </div>
+
+                <div class="bg-gray-900 p-3 rounded-lg border border-primary/50 text-sm">
+                    <p class="text-xs text-gray-400 font-medium mb-1">Registered UPI ID (For Withdrawal):</p>
+                    <p id="profile-upi-id-display" class="font-bold text-white break-all">Not Set</p>
+                </div>
+
+                 <div class="space-y-3 pt-2">
+                     <a href="#" class="profile-list-item-clean flex justify-between items-center text-gray-300 text-sm" onclick="navigate('edit-profile-screen', {title: 'Edit Profile'})">
+                        <div class="flex items-center"><i class="fas fa-edit mr-3 text-primary text-base w-5 text-center"></i> Edit Profile & UPI</div>
+                        <i class="fas fa-chevron-right text-xs text-gray-500"></i>
+                     </a>
+                     <a href="#" class="profile-list-item-clean flex justify-between items-center text-gray-300 text-sm" onclick="navigate('wallet')">
+                        <div class="flex items-center"><i class="fas fa-coins mr-3 text-success text-base w-5 text-center"></i> My Coins / Transactions</div>
+                        <i class="fas fa-chevron-right text-xs text-gray-500"></i>
+                     </a>
+                     <a href="#" class="profile-list-item-clean flex justify-between items-center text-gray-300 text-sm" onclick="navigate('rules-screen', {title: 'Fair Rules'})">
+                        <div class="flex items-center"><i class="fas fa-gavel mr-3 text-red-400 text-base w-5 text-center"></i> Rules & Policy</div>
+                        <i class="fas fa-chevron-right text-xs text-gray-500"></i>
+                     </a>
+                     <a href="#" class="profile-list-item-clean flex justify-between items-center text-gray-300 text-sm" onclick="navigate('customer-support-screen', {title: 'Support'})">
+                        <div class="flex items-center"><i class="fas fa-headset mr-3 text-warning text-base w-5 text-center"></i> Customer Support</div>
+                        <i class="fas fa-chevron-right text-xs text-gray-500"></i>
+                     </a>
+                </div>
+                
+            </div>
+            
+            <div class="flex justify-center w-full">
+                <button onclick="auth.signOut(); navigate('login')" class="action-button bg-red-700 p-3 w-full max-w-sm mt-6 font-semibold text-sm">
+                    <i class="fas fa-sign-out-alt mr-1"></i> LOGOUT ACCOUNT
+                </button>
+            </div>
+        </div>
+
+        <div id="edit-profile-screen" class="app-screen sub-nav py-4 px-4">
+            <h3 class="text-xl font-semibold mb-4 text-primary border-b border-gray-700 pb-1">Update Details</h3>
+            <form onsubmit="return handleSaveEditProfile(event);" class="space-y-4">
+                 <div class="p-3 bg-gray-900 border border-gray-800 rounded-lg mb-3">
+                    <p class="text-xs text-gray-400">Email (Cannot be changed):</p>
+                    <p id="edit-current-email-display" class="font-semibold text-white text-sm">N/A</p>
+                 </div>
+                 <input type="text" id="edit-username" placeholder="Username" class="input-field w-full" required>
+                 <input type="text" id="edit-upi-id" placeholder="UPI ID (For Withdrawal)" class="input-field w-full">
+                 <input type="tel" id="edit-phone-no" placeholder="Phone No." class="input-field w-full">
+                 <button type="submit" class="action-button p-3 w-full font-semibold text-sm mt-4">
+                     <i class="fas fa-save mr-2"></i> SAVE CHANGES
+                 </button>
+            </form>
+        </div>
+        
+        <div id="alerts-screen" class="app-screen sub-nav py-4 px-4">
+             <h3 class="text-xl font-semibold mb-4 text-primary border-b border-gray-700 pb-1">Admin Alerts</h3>
+            <div id="alerts-list" class="space-y-3">
+                 <p class="text-center text-gray-400">Loading alerts...</p>
+            </div>
+        </div>
+
+        <div id="rules-screen" class="app-screen sub-nav py-4 px-4">
+            <div class="bg-card-dark p-3 text-gray-300 space-y-3 text-sm border border-gray-700 rounded-xl">
+                 <h3 class="font-bold text-lg text-primary">Rules & Policy</h3>
+                 <p class="font-semibold text-accent text-sm">Platform Fee:</p>
+                 <p class="text-xs">A Platform Fee of ₹${adminSettings.platformFee} is applied to every match entry. This fee is non-refundable.</p>
+                 <p class="font-semibold text-accent text-sm">Fair Play Guarantee:</p>
+                 <p class="text-xs">Any player found cheating, exploiting bugs, or using unauthorized software will be permanently banned, and winnings will be forfeited.</p>
+                 <p class="font-semibold text-accent text-sm">Winnings Credited:</p>
+                 <p class="text-xs">Winnings are credited after Admin verification of results, typically within 15-30 minutes of match completion.</p>
+            </div>
+        </div>
+        
+        <div id="customer-support-screen" class="app-screen sub-nav py-4 px-4">
+             <h3 class="text-xl font-semibold mb-4 text-warning border-b border-gray-700 pb-1">Customer Support</h3>
+            <div class="bg-card-dark p-4 space-y-3 border border-gray-700 rounded-xl">
+                <a href="mailto:support@fairbrackets.com" class="flex items-center text-white font-semibold text-sm hover:text-primary transition">
+                    <i class="fas fa-envelope mr-3 text-primary text-lg"></i> Email: support@fairbrackets.com
+                </a>
+                <a href="https://t.me/yourtelegramsupport" target="_blank" class="flex items-center text-white font-semibold text-sm hover:text-primary transition">
+                    <i class="fab fa-telegram-plane mr-3 text-blue-400 text-lg"></i> Telegram Support
+                </a>
+                <a href="https://wa.me/919876543210" target="_blank" class="flex items-center text-white font-semibold text-sm hover:text-success transition">
+                    <i class="fab fa-whatsapp mr-3 text-success text-lg"></i> WhatsApp Chat
+                </a>
+                <a href="https://instagram.com/fairbrackets" target="_blank" class="flex items-center text-white font-semibold text-sm hover:text-primary transition">
+                    <i class="fab fa-instagram mr-3 text-pink-500 text-lg"></i> Instagram Page
+                </a>
+                <p class="text-xs text-gray-400 pt-3 border-t border-gray-700">Please mention your Username for quick assistance.</p>
+            </div>
+        </div>
+
+
+        <div id="maintenance" class="app-screen pt-0 px-0">
+             <div class="flex flex-col items-center justify-center min-h-screen p-6">
+                <i class="fas fa-cogs text-6xl text-warning mb-4"></i>
+                <h2 class="text-3xl font-semibold text-accent mb-4 text-center">System Maintenance</h2>
+                <p id="maintenance-message" class="text-lg text-gray-400 text-center mb-6">The system is currently undergoing maintenance. Please check back shortly.</p>
+            </div>
+        </div>
+        <div id="update-required" class="app-screen pt-0 px-0">
+             <div class="flex flex-col items-center justify-center min-h-screen p-6">
+                <i class="fas fa-sync-alt text-6xl text-red-500 mb-4"></i>
+                <h2 class="text-3xl font-semibold text-accent mb-4 text-center">Update Required</h2>
+                <p class="text-lg text-gray-400 text-center mb-6">A mandatory update is required to continue.</p>
+                <p id="update-current-version" class="text-sm text-gray-500 mb-1">Current Version: v1.0</p>
+                <p id="update-required-version" class="text-lg font-semibold text-success mb-6">Required Version: v1.1</p>
+                <a id="update-download-link" href="#" target="_blank" class="action-button bg-success p-3 w-full max-w-xs font-semibold">
+                    <i class="fas fa-download mr-2"></i> DOWNLOAD LATEST VERSION
+                </a>
+            </div>
+        </div>
+
+
+        <div id="withdrawModal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center p-4 z-50">
+            <div class="modal-content p-4 w-full max-w-sm border-2 border-primary bg-card-dark rounded-xl shadow-2xl">
+                <h3 class="text-xl font-semibold mb-3 text-center text-primary"><i class="fas fa-money-bill-wave-alt mr-2"></i> Withdraw Funds</h3>
+
+                <div class="mb-3">
+                    <label class="block text-xs font-medium mb-1 text-gray-300">Withdrawal UPI ID</label>
+                    <input type="text" id="profile-upi-id-modal" placeholder="UPI ID from Profile" readonly value="" class="input-field w-full opacity-70 p-2 text-sm">
+                </div>
+
+                <form onsubmit="return submitWithdrawalRequest(event);">
+                    <div class="mb-3">
+                        <label class="block text-xs font-medium mb-1 text-gray-300">Amount to Withdraw (₹)</label>
+                        <input type="number" step="1" id="withdraw-amount" class="input-field w-full p-2 text-sm" required>
+                    </div>
+                    <p id="withdraw-max-available" class="text-xs text-gray-400 mt-1 mb-4">Max Available: ₹0.00</p>
+
+                    <button type="submit" id="withdraw-submit-btn" class="action-button bg-red-700 text-white font-semibold p-3 w-full text-sm">
+                        SUBMIT REQUEST
+                    </button>
+                </form>
+                <button onclick="document.getElementById('withdrawModal').classList.add('hidden')" class="mt-3 text-gray-400 hover:text-accent block w-full text-center font-medium text-xs">CANCEL</button>
+            </div>
+        </div>
+
+        <div id="joinGameIdModal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center p-4 z-50">
+            <div class="modal-content p-4 w-full max-w-sm border-2 border-primary bg-card-dark rounded-xl shadow-2xl">
+                <h3 class="text-xl font-semibold mb-3 text-center text-primary"><i class="fas fa-sign-in-alt mr-2"></i> Join Match</h3>
+                <p class="text-center text-gray-300 text-sm mb-1">Total Fee: <span id="join-modal-fee-display" class="text-success font-semibold text-lg">₹0</span></p>
+                 <p id="join-modal-fee-breakdown" class="text-center text-xs text-gray-400 mb-4">(Entry: ₹0 + Fee: ₹0)</p>
+
+                <form onsubmit="return submitGameIdAndJoin(event);">
+                    <input type="hidden" id="modal-join-match-id">
+                    <input type="hidden" id="modal-join-entry-fee">
+
+                    <div class="mb-4">
+                        <label class="block text-xs font-medium text-gray-300 mb-1">In-Game Name/ID</label>
+                        <input type="text" id="modal-game-id-input" placeholder="e.g. ProGamer#1234" class="input-field w-full p-2 text-sm" required>
+                    </div>
+                    <button type="submit" class="action-button bg-primary text-white font-semibold p-3 w-full text-sm">
+                        CONFIRM JOIN & PAY
+                    </button>
+                </form>
+                <button onclick="document.getElementById('joinGameIdModal').classList.add('hidden')" class="mt-3 text-gray-400 hover:text-accent block w-full text-center font-medium text-xs">CANCEL</button>
+            </div>
+        </div>
+
+        <div id="errorModal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center p-4 z-50">
+            <div class="modal-content p-4 w-full max-w-sm border-2 border-red-500 bg-card-dark rounded-xl shadow-2xl">
+                <h3 class="text-xl font-semibold mb-3 text-center text-red-500"><i class="fas fa-times-circle mr-2"></i> ERROR</h3>
+                <p id="errorModalMessage" class="text-sm text-gray-300 text-center mb-4">An unexpected error occurred.</p>
+                <button onclick="document.getElementById('errorModal').classList.add('hidden')" class="action-button bg-red-700 text-white font-semibold p-3 w-full text-sm">
+                    CLOSE
+                </button>
+            </div>
+        </div>
+        
+        <div id="successModal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center p-4 z-50">
+            <div class="modal-content p-4 w-full max-w-sm border-2 border-success bg-card-dark rounded-xl shadow-2xl">
+                <h3 class="text-xl font-semibold mb-3 text-center text-success"><i class="fas fa-check-circle mr-2"></i> SUCCESS</h3>
+                <p id="successModalMessage" class="text-sm text-gray-300 text-center mb-4">Operation completed successfully.</p>
+                <button onclick="document.getElementById('successModal').classList.add('hidden')" class="action-button bg-success text-white font-semibold p-3 w-full text-sm">
+                    CONTINUE
+                </button>
+            </div>
+        </div>
+        
+        <div id="alreadyJoinedModal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center p-4 z-50">
+            <div class="modal-content p-4 w-full max-w-sm border-2 border-primary bg-card-dark rounded-xl shadow-2xl">
+                <h3 class="text-xl font-semibold mb-3 text-center text-primary"><i class="fas fa-info-circle mr-2"></i> Match Status</h3>
+                <p class="text-sm text-gray-300 text-center mb-4">You have already joined this match or it is full. Please check the details page.</p>
+                <button onclick="document.getElementById('alreadyJoinedModal').classList.add('hidden')" class="action-button bg-primary text-white font-semibold p-3 w-full text-sm">
+                    OK
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="bottom-nav" class="fixed bottom-0 left-0 right-0 flex justify-around items-center z-20 hidden max-w-600 mx-auto">
+        
+        <a class="nav-item-wrapper flex-grow" data-page="upcoming" onclick="navigate('upcoming')">
+            <div class="flex flex-col items-center">
+                <i class="fas fa-home"></i>
+                <span class="nav-icon-text">HOME</span>
+            </div>
+        </a>
+
+        <a class="nav-item-wrapper rank-nav-item flex-grow" data-page="leaderboard" onclick="navigate('leaderboard')">
+            <div class="flex flex-col items-center">
+                <i class="fas fa-trophy"></i>
+                <span class="nav-icon-text">RANK</span>
+            </div>
+        </a>
+
+        <a class="nav-item-wrapper flex-grow" data-page="profile" onclick="navigate('profile')">
+            <div class="flex flex-col items-center relative">
+                <i class="fas fa-user"></i>
+                <span class="nav-icon-text">PROFILE</span>
+            </div>
+        </a>
+    </div>
+</body>
+</html>
